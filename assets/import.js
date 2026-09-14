@@ -299,17 +299,12 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
-    var dlg = document.getElementById("import");
     var file = document.getElementById("import-file");
     var text = document.getElementById("import-text");
 
-    document.getElementById("import-btn").addEventListener("click", function () {
-      document.getElementById("import-preview").innerHTML =
-        '<p class="imp-msg">Pick files, or paste your sessions below. Nothing is uploaded — files are read on this device.</p>';
-      document.getElementById("import-apply").hidden = true;
-      text.value = "";
-      dlg.showModal();
-    });
+    document.getElementById("import-preview").innerHTML =
+      '<p class="imp-msg">Choose a file or paste your sessions, and every activity that lands on a ' +
+      'plan day is listed here for you to confirm before anything is logged.</p>';
 
     file.addEventListener("change", function () { if (file.files.length) readFiles(file.files); });
 
@@ -339,8 +334,15 @@
     });
 
     document.getElementById("import-apply").addEventListener("click", function () {
-      window.MB.applyImport(pending.filter(function (a) { return a.take; }));
-      dlg.close();
+      var take = pending.filter(function (a) { return a.take; });
+      window.MB.applyImport(take);
+      document.getElementById("import-preview").innerHTML =
+        '<p class="imp-msg">Logged ' + take.length + ' session' + (take.length === 1 ? "" : "s") +
+        '. Add more, or close when you are done.</p>';
+      document.getElementById("import-apply").hidden = true;
+      pending = [];
+      text.value = "";
+      file.value = "";
     });
   });
 })();

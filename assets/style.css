@@ -316,8 +316,6 @@ dialog {
 }
 dialog::backdrop { background: rgba(0,0,0,.55); }
 .sheet { display: flex; flex-direction: column; gap: 14px; padding: 18px var(--gut) 22px; }
-.sheet .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.sheet label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-family: var(--f-display); font-weight: 600; }
 .sheet input, .sheet textarea {
   font-family: var(--f-data); font-size: 15px; color: var(--ink);
   background: var(--ground); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; width: 100%;
@@ -348,23 +346,95 @@ footer a { color: var(--ink-2); }
 .c-lbl.on { fill: var(--ink); font-weight: 600; }
 .c-val { font-family: var(--f-data); font-size: 9px; font-weight: 600; fill: var(--quality); }
 
-/* ---------- import sheet ---------- */
-/* These live inside .sheet, whose generic `label` rule is more specific than a
-   bare class — scope them so the field-label styling does not win. */
+/* ---------- log dialog: questionnaire + file upload ---------- */
 
-.sheet .grid.three { grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 dialog { max-height: 92dvh; }
 .sheet { overflow-y: auto; }
 
+.sheet-head { display: flex; flex-direction: column; gap: 6px; }
+.sheet-head h2 { font-size: 24px; }
+.sheet-head p { margin: 0; font-size: 13px; color: var(--muted); max-width: 52ch; }
+
+.seg { display: flex; gap: 4px; background: var(--ground); border: 1px solid var(--line); border-radius: 9px; padding: 3px; margin-top: 4px; }
+.seg button {
+  flex: 1; border: 0; background: transparent; border-radius: 6px; padding: 7px 10px;
+  font-family: var(--f-display); font-size: 14px; font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+}
+.seg button[aria-selected="true"] { background: var(--surface-2); color: var(--ink); box-shadow: var(--shadow); }
+
+/* questions */
+.qs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; counter-reset: none; }
+.qs > li { display: flex; flex-direction: column; gap: 7px; }
+.qs label, .qs .qlabel {
+  display: flex; align-items: baseline; gap: 9px;
+  font-family: var(--f-body); font-size: 15.5px; font-weight: 600; color: var(--ink);
+  text-transform: none; letter-spacing: 0; line-height: 1.3;
+}
+.qs .qn {
+  flex: 0 0 auto; width: 21px; height: 21px; border-radius: 50%;
+  background: var(--surface-2); border: 1px solid var(--line);
+  color: var(--quality); font-family: var(--f-display); font-weight: 700; font-size: 13px;
+  display: inline-grid; place-items: center; align-self: center;
+}
+.qs .hint { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.qs .hint b { color: var(--ink-2); font-family: var(--f-data); }
+.qs .hint.good b { color: var(--done); }
+.qs .hint.warn b { color: var(--quality); }
+
+.sheet input, .sheet select, .sheet textarea {
+  font-family: var(--f-data); font-size: 16px; color: var(--ink);
+  background: var(--ground); border: 1px solid var(--line); border-radius: 8px;
+  padding: 10px 11px; width: 100%;
+}
+.sheet select { font-family: var(--f-body); font-size: 14.5px; }
+.sheet textarea { font-family: var(--f-body); font-size: 15px; resize: vertical; min-height: 56px; }
+
+.unit { position: relative; display: flex; align-items: center; }
+.unit input { padding-right: 62px; }
+.unit span {
+  position: absolute; right: 12px; font-family: var(--f-data); font-size: 12px;
+  color: var(--muted); pointer-events: none;
+}
+
+.rpe { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.rpe button {
+  border: 1px solid var(--line); background: var(--ground); color: var(--ink-2);
+  border-radius: 7px; padding: 9px 0; font-family: var(--f-data); font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.rpe button[aria-checked="true"] { background: var(--quality); border-color: var(--quality); color: #fff; font-weight: 600; }
+
+.saved {
+  margin: 0; font-size: 13px; color: var(--ink-2);
+  border-left: 3px solid var(--done); background: var(--surface-2);
+  padding: 9px 12px; border-radius: 0 8px 8px 0;
+}
+.saved b { color: var(--ink); }
+
+.sheet .row { display: flex; gap: 10px; }
+.sheet .row .btn { flex: 1; }
+.sheet-foot { border-top: 1px solid var(--line-soft); padding-top: 12px; }
+.sheet-foot .btn { flex: 0 0 auto; margin-left: auto; }
+
+#pane-ask, #pane-file { display: flex; flex-direction: column; gap: 16px; }
+#pane-ask[hidden], #pane-file[hidden] { display: none; }
+
+/* file upload */
+.field-label {
+  display: flex; flex-direction: column; gap: 6px;
+  font-family: var(--f-body); font-size: 15.5px; font-weight: 600; color: var(--ink);
+}
+
 .sheet label.drop {
   display: flex; flex-direction: column; gap: 3px; align-items: center; text-align: center;
-  border: 1.5px dashed var(--line); border-radius: 10px; padding: 18px 14px;
+  border: 1.5px dashed var(--line); border-radius: 10px; padding: 20px 14px;
   background: var(--ground); cursor: pointer;
   font-family: var(--f-body); font-size: 13px; font-weight: 400;
   text-transform: none; letter-spacing: 0; color: var(--muted);
 }
 .sheet label.drop b {
-  font-family: var(--f-display); font-size: 17px; font-weight: 600;
+  font-family: var(--f-display); font-size: 18px; font-weight: 600;
   color: var(--ink); letter-spacing: .02em; text-transform: none;
 }
 .sheet label.drop span { font-size: 12px; }
@@ -395,7 +465,7 @@ dialog { max-height: 92dvh; }
 .imp-msg code { font-family: var(--f-data); font-size: 11.5px; color: var(--ink-2); }
 
 @media (max-width: 430px) {
-  .sheet .grid.three { grid-template-columns: 1fr 1fr; }
+  .rpe { grid-template-columns: repeat(5, 1fr); }
   .sheet label.imp-row { grid-template-columns: 20px 1fr auto; row-gap: 2px; }
   .imp-when { grid-column: 2 / -1; }
   .imp-what { grid-column: 2; }

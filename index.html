@@ -80,50 +80,75 @@
   </footer>
 </main>
 
-<dialog id="import">
+<dialog id="log">
   <form method="dialog" class="sheet">
-    <div>
-      <h2 style="font-size:22px">Import from Strava or Suunto</h2>
-      <p style="margin:2px 0 0;font-size:12.5px;color:var(--muted)">
-        Files are read on this device and matched to the plan by date. Nothing is uploaded.
-      </p>
+
+    <header class="sheet-head">
+      <h2>Import sessions</h2>
+      <p>Answer the questions for one session, or upload a file from Strava or Suunto.
+         Everything stays on this device.</p>
+      <div class="seg" id="log-tabs" role="tablist" aria-label="How to add sessions">
+        <button type="button" data-pane="ask" aria-selected="true" role="tab">Questionnaire</button>
+        <button type="button" data-pane="file" aria-selected="false" role="tab">File upload</button>
+      </div>
+    </header>
+
+    <div id="pane-ask">
+      <ol class="qs">
+        <li>
+          <label for="q-session"><span class="qn">1</span> Which session are you logging?</label>
+          <select id="q-session"></select>
+          <p class="hint" id="q-planned"></p>
+        </li>
+        <li>
+          <label for="q-km"><span class="qn">2</span> How far did you go?</label>
+          <div class="unit"><input id="q-km" type="number" step="0.01" min="0" inputmode="decimal"><span>km</span></div>
+        </li>
+        <li>
+          <label for="q-time"><span class="qn">3</span> How long did it take?</label>
+          <div class="unit"><input id="q-time" type="text" inputmode="text" placeholder="1:40:50"><span>h:mm:ss</span></div>
+          <p class="hint" id="q-pace">Your pace appears here once distance and time are in.</p>
+        </li>
+        <li>
+          <span class="qlabel" id="q-rpe-label"><span class="qn">4</span> How hard did it feel?</span>
+          <div class="rpe" id="q-rpe" role="radiogroup" aria-labelledby="q-rpe-label"></div>
+          <p class="hint">1 is a stroll · 5 easy · 7 comfortably hard · 9 grinding · 10 all out</p>
+        </li>
+        <li>
+          <label for="q-note"><span class="qn">5</span> Anything worth remembering?</label>
+          <textarea id="q-note" rows="2" placeholder="Heat, fuelling, how the legs felt"></textarea>
+        </li>
+      </ol>
+
+      <p class="saved" id="q-saved" hidden></p>
+
+      <div class="row">
+        <button type="button" class="btn ghost" id="q-clear">Clear</button>
+        <button type="button" class="btn primary" id="q-save">Save session</button>
+      </div>
     </div>
 
-    <label id="import-drop" for="import-file" class="drop">
-      <b>Choose files</b> or drop them here
-      <span>Strava <code>activities.csv</code> from your data export · <code>.gpx</code> · <code>.tcx</code></span>
-      <input id="import-file" type="file" multiple accept=".csv,.gpx,.tcx,.xml,.txt" hidden>
-    </label>
+    <div id="pane-file" hidden>
+      <label id="import-drop" for="import-file" class="drop">
+        <b>Choose files</b> or drop them here
+        <span>Strava <code>activities.csv</code> from your data export · <code>.gpx</code> · <code>.tcx</code></span>
+        <input id="import-file" type="file" multiple accept=".csv,.gpx,.tcx,.xml,.txt" hidden>
+      </label>
 
-    <label for="import-text">Or paste one session per line
-      <textarea id="import-text" rows="3" placeholder="2026-09-16  6.2 km  42:10  rpe 4  hot, felt fine"></textarea>
-    </label>
-    <div><button type="button" class="btn sm" id="import-read">Read pasted lines</button></div>
+      <label class="field-label" for="import-text">Or paste one session per line
+        <textarea id="import-text" rows="3" placeholder="2026-09-16  6.2 km  42:10  rpe 4  hot, felt fine"></textarea>
+      </label>
+      <div><button type="button" class="btn sm" id="import-read">Read pasted lines</button></div>
 
-    <div id="import-preview" class="imp-list"></div>
+      <div id="import-preview" class="imp-list"></div>
 
-    <div class="row">
-      <button type="button" class="btn ghost" onclick="document.getElementById('import').close()">Cancel</button>
-      <button type="button" class="btn primary" id="import-apply" hidden>Log sessions</button>
+      <div class="row">
+        <button type="button" class="btn primary" id="import-apply" hidden>Log sessions</button>
+      </div>
     </div>
-  </form>
-</dialog>
 
-<dialog id="sheet">
-  <form method="dialog" class="sheet">
-    <div>
-      <h2 id="sheet-title" style="font-size:22px"></h2>
-      <p id="sheet-sub" class="num" style="margin:2px 0 0;font-size:12px;color:var(--muted)"></p>
-    </div>
-    <div class="grid three">
-      <label for="f-km">Distance (km)<input id="f-km" type="number" step="0.1" inputmode="decimal"></label>
-      <label for="f-time">Time<input id="f-time" type="text" inputmode="text" placeholder="42:10"></label>
-      <label for="f-rpe">RPE 1–10<input id="f-rpe" type="number" min="1" max="10" step="1" inputmode="numeric"></label>
-    </div>
-    <label for="f-note">Note<textarea id="f-note" placeholder="Heat, fuelling, how the legs felt"></textarea></label>
-    <div class="row">
-      <button type="button" class="btn ghost" id="sheet-clear">Clear</button>
-      <button type="button" class="btn primary" id="sheet-save">Save session</button>
+    <div class="row sheet-foot">
+      <button type="button" class="btn ghost" id="log-close">Close</button>
     </div>
   </form>
 </dialog>

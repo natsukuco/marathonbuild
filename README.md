@@ -52,17 +52,42 @@ Two extras the widget URL accepts:
 
 ## Getting your Strava / Suunto sessions in
 
-**Import sessions** in the footer takes three kinds of input, all parsed in the
-browser — no upload, no account, no API key. Each activity is matched to the plan
-**by date**, shown in a preview you can untick row by row, and only then written to
-your log. Days with no session in the plan are skipped.
+**Import sessions** in the footer opens one dialog with two clearly labelled ways in:
+a **questionnaire** (the default) and **file upload**. Nothing is uploaded anywhere —
+files are read in the browser and everything is stored on the device.
+
+### Questionnaire
+
+Five labelled questions, answered in order:
+
+1. **Which session are you logging?** — a dropdown of every session in the plan,
+   grouped by week and marked ✓ when already logged. It opens on the most recent
+   session you haven't logged yet, so catching up is just answering and saving.
+2. **How far did you go?** — prefilled with the planned distance.
+3. **How long did it take?** — `h:mm:ss` or `mm:ss`. Your pace appears underneath
+   as you type, compared against the session's planned pace: *7:06/km — 14 s/km
+   faster than planned*, green when you're within 25 s/km of plan, amber outside it.
+4. **How hard did it feel?** — RPE 1–10 as tappable buttons, with the plan's own
+   anchors (7 is comfortably hard, 9 is grinding).
+5. **Anything worth remembering?** — heat, fuelling, how the legs felt.
+
+Saving logs the session and loads the next unlogged one, so a week of catching up
+is one pass through the form. **Clear** removes a log you'd rather redo.
+
+The same form opens from **Log it** on any day row, with that session preselected.
+
+### File upload
+
+For bulk catch-up, the second tab reads activity files. Each activity is matched to
+the plan **by date**, shown in a preview you can untick row by row, and only then
+written to your log. Days with no session in the plan are skipped.
 
 | Source | How to get the file |
 | --- | --- |
 | **Strava, everything at once** | Settings → *My Account* → **Download or Delete Your Account** → *Request your archive*. The email lands with a zip; the file you want is `activities.csv`. Drop the whole CSV in — it reads every activity and logs the ones that fall on plan days. |
 | **Strava, one activity** | Activity page → ⋯ → **Export GPX**. |
 | **Suunto** | Suunto app → activity → **Export** → GPX or TCX. `.fit` is skipped — export the same activity as GPX or TCX instead. |
-| **A screenshot, or anything else** | Type it: one session per line in the paste box, e.g. `2026-09-16 6.2km 42:10 rpe 4 hot, felt fine`. Date, distance, time, `rpe N` and a note are picked out in any order. Or send the screenshot to Claude and have it write the lines for you. |
+| **A screenshot, or anything else** | Either answer the questionnaire, or paste one session per line in the box on this tab: `2026-09-16 6.2km 42:10 rpe 4 hot, felt fine`. |
 
 Suunto users: if the Suunto app is already set to auto-sync to Strava, you never need
 to touch Suunto exports — the Strava CSV has everything.
@@ -94,9 +119,8 @@ for a plan with five sessions a week. Dropping the CSV in once a week costs seco
 
 - **Tick a session** with the circle on the right of any day row — it stores the planned
   distance as your actual.
-- **Log it** on today's card to record real distance, time, RPE and a note (heat,
-  fuelling, how the legs felt) instead of the planned figure.
-- **Import sessions** pulls in real activities from Strava or Suunto — see above.
+- **Log it** on today's card, or **Import sessions** in the footer, opens the same
+  five-question form — see above.
 - **Tap a bar** in the volume chart to jump to that week.
 - **Back up log** in the footer prints your whole log as one line of JSON. Copy it
   somewhere safe; paste it back into the same box on a new device to restore.

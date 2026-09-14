@@ -129,7 +129,10 @@
       });
       save();
       renderAll();
-    }
+      buildSessionSelect();
+    },
+    openLog: openLog,
+    closeLog: function () { document.getElementById("log").close(); }
   };
 
   /* ---------- theme ---------- */
@@ -388,41 +391,140 @@
     }).join("") + '</ol>';
   }
 
-  /* ---------- log sheet ---------- */
+  /* ---------- questionnaire ---------- */
 
-  var sheetDate = null;
+  var qDate = null;
 
-  function openSheet(d) {
-    sheetDate = d;
-    var s = ALL.filter(function (x) { return x.d === d; })[0];
-    var e = entry(d) || {};
-    document.getElementById("sheet-title").textContent = s.t;
-    document.getElementById("sheet-sub").textContent = fmtLong(d) + (s.km ? " · " + (s.est ? "≈" : "") + s.km + " km planned" : "");
-    document.getElementById("f-km").value = e.km != null ? e.km : (s.km || "");
-    document.getElementById("f-time").value = e.time ? hhmm(e.time) : "";
-    document.getElementById("f-rpe").value = e.rpe != null ? e.rpe : "";
-    document.getElementById("f-note").value = e.note || "";
-    document.getElementById("sheet").showModal();
+  function plannedPace(sess) {
+    if (!sess || !sess.p) return null;
+    var m = String(sess.p).match(/(\d{1,2}):([0-5]\d)/);
+    return m ? +m[1] * 60 + +m[2] : null;
   }
 
-  function saveSheet() {
-    var km = parseFloat(document.getElementById("f-km").value);
-    var rpe = parseFloat(document.getElementById("f-rpe").value);
-    var note = document.getElementById("f-note").value.trim();
-    var time = secs(document.getElementById("f-time").value);
-    var prev = state.log[sheetDate] || {};
-    state.log[sheetDate] = {
+  function nextUnlogged() {
+    var t = today();
+    var past = RUNS.filter(function (s) { return s.d <= t && !isDone(s.d); });
+    if (past.length) return past[past.length - 1].d;
+    var ahead = RUNS.filter(function (s) { return !isDone(s.d); });
+    return ahead.length ? ahead[0].d : RUNS[RUNS.length - 1].d;
+  }
+
+  function buildSessionSelect() {
+    var sel = document.getElementById("q-session");
+    sel.innerHTML = PLAN.weeks.map(function (w) {
+      var opts = w.s.filter(function (x) { return x.kind !== "rest"; }).map(function (x) {
+        var bits = [];
+        if (x.km) bits.push((x.est ? "≈" : "") + x.km + " km");
+        if (x.p) bits.push(x.p + "/km");
+        return '<option value="' + x.d + '">' + (isDone(x.d) ? "✓ " : "") +
+          fmtDay(x.d) + " " + fmtDate(x.d) + " — " + escapeHtml(x.t) +
+          (bits.length ? " · " + bits.join(", ") : "") + '</option>';
+      }).join("");
+      return '<optgroup label="Week ' + w.n + " · " + w.phase + '">' + opts + "</optgroup>";
+    }).join("");
+  }
+
+  function buildRpe() {
+    var box = document.getElementById("q-rpe");
+    var out = "";
+    for (var i = 1; i <= 10; i++) {
+      out += '<button type="button" role="radio" aria-checked="false" data-rpe="' + i + '">' + i + "</button>";
+    }
+    box.innerHTML = out;
+  }
+
+  function setRpe(v) {
+    Array.prototype.forEach.call(document.getElementById("q-rpe").children, function (b) {
+      b.setAttribute("aria-checked", String(+b.dataset.rpe === v));
+    });
+  }
+  function getRpe() {
+    var on = document.querySelector('#q-rpe [aria-checked="true"]');
+    return on ? +on.dataset.rpe : undefined;
+  }
+
+  function fillQuestions(d) {
+    qDate = d;
+    var sess = ALL.filter(function (x) { return x.d === d; })[0];
+    var e = entry(d) || {};
+    document.getElementById("q-session").value = d;
+
+    var planned = [];
+    if (sess.km) planned.push((sess.est ? "≈" : "") + sess.km + " km");
+    if (sess.p) planned.push(sess.p + "/km");
+    document.getElementById("q-planned").innerHTML =
+      "<b>Plan:</b> " + escapeHtml(sess.x || sess.t) + (planned.length ? " (" + planned.join(", ") + ")" : "");
+
+    document.getElementById("q-km").value = e.km != null ? e.km : (sess.km || "");
+    document.getElementById("q-time").value = e.time ? hhmm(e.time) : "";
+    document.getElementById("q-note").value = e.note || "";
+    setRpe(e.rpe);
+    updatePace();
+  }
+
+  function updatePace() {
+    var km = parseFloat(document.getElementById("q-km").value);
+    var sec = secs(document.getElementById("q-time").value);
+    var out = document.getElementById("q-pace");
+    if (!isFinite(km) || km <= 0 || !sec) {
+      out.innerHTML = "Your pace appears here once distance and time are in.";
+      out.className = "hint";
+      return;
+    }
+    var actual = sec / km;
+    var sess = ALL.filter(function (x) { return x.d === qDate; })[0];
+    var goal = plannedPace(sess);
+    var txt = "<b>" + paceOf(km, sec) + "</b>";
+    if (goal) {
+      var diff = Math.round(actual - goal);
+      txt += diff === 0 ? " — exactly on plan"
+        : " — " + Math.abs(diff) + " s/km " + (diff < 0 ? "faster" : "slower") + " than planned";
+      out.className = "hint" + (Math.abs(diff) > 25 ? " warn" : " good");
+    } else {
+      out.className = "hint";
+    }
+    out.innerHTML = txt;
+  }
+
+  function saveQuestions() {
+    var km = parseFloat(document.getElementById("q-km").value);
+    var prev = state.log[qDate] || {};
+    state.log[qDate] = {
       done: true,
-      km: isFinite(km) ? Math.round(km * 10) / 10 : undefined,
-      time: time,
-      rpe: isFinite(rpe) ? rpe : undefined,
-      note: note || undefined,
+      km: isFinite(km) && km > 0 ? Math.round(km * 100) / 100 : undefined,
+      time: secs(document.getElementById("q-time").value),
+      rpe: getRpe(),
+      note: document.getElementById("q-note").value.trim() || undefined,
       act: prev.act,
-      src: prev.src
+      src: "manual"
     };
     save();
-    document.getElementById("sheet").close();
+
+    var justSaved = ALL.filter(function (x) { return x.d === qDate; })[0];
+    var msg = document.getElementById("q-saved");
+    msg.innerHTML = "Logged <b>" + escapeHtml(justSaved.t) + "</b> on " + fmtDate(qDate) +
+      ". Next one is loaded below — or close when you are done.";
+    msg.hidden = false;
+
     renderAll();
+    buildSessionSelect();
+    fillQuestions(nextUnlogged());
+  }
+
+  function openLog(d) {
+    buildSessionSelect();
+    document.getElementById("q-saved").hidden = true;
+    showPane("ask");
+    fillQuestions(d || nextUnlogged());
+    document.getElementById("log").showModal();
+  }
+
+  function showPane(which) {
+    document.getElementById("pane-ask").hidden = which !== "ask";
+    document.getElementById("pane-file").hidden = which !== "file";
+    Array.prototype.forEach.call(document.getElementById("log-tabs").children, function (b) {
+      b.setAttribute("aria-selected", String(b.dataset.pane === which));
+    });
   }
 
   function toggle(d) {
@@ -462,7 +564,7 @@
       return;
     }
     if (t.dataset.act === "toggle") { toggle(t.dataset.d); return; }
-    if (t.dataset.act === "log") { openSheet(t.dataset.d); return; }
+    if (t.dataset.act === "log") { openLog(t.dataset.d); return; }
     if (t.dataset.week) { state.week = +t.dataset.week; save(); renderAll(); return; }
     if (t.parentElement && t.parentElement.id === "tabs") {
       Array.prototype.forEach.call(t.parentElement.children, function (b) { b.setAttribute("aria-selected", b === t); });
@@ -475,10 +577,36 @@
     applyTheme();
     renderAll();
 
-    document.getElementById("sheet-save").addEventListener("click", saveSheet);
-    document.getElementById("sheet-clear").addEventListener("click", function () {
-      delete state.log[sheetDate]; save();
-      document.getElementById("sheet").close(); renderAll();
+    buildRpe();
+
+    document.getElementById("import-btn").addEventListener("click", function () { openLog(null); });
+    document.getElementById("log-close").addEventListener("click", function () {
+      document.getElementById("log").close();
+    });
+
+    document.getElementById("log-tabs").addEventListener("click", function (ev) {
+      var b = ev.target.closest("button[data-pane]");
+      if (b) showPane(b.dataset.pane);
+    });
+
+    document.getElementById("q-session").addEventListener("change", function (ev) {
+      document.getElementById("q-saved").hidden = true;
+      fillQuestions(ev.target.value);
+    });
+    document.getElementById("q-km").addEventListener("input", updatePace);
+    document.getElementById("q-time").addEventListener("input", updatePace);
+    document.getElementById("q-rpe").addEventListener("click", function (ev) {
+      var b = ev.target.closest("button[data-rpe]");
+      if (b) setRpe(getRpe() === +b.dataset.rpe ? 0 : +b.dataset.rpe);
+    });
+    document.getElementById("q-save").addEventListener("click", saveQuestions);
+    document.getElementById("q-clear").addEventListener("click", function () {
+      delete state.log[qDate];
+      save();
+      renderAll();
+      buildSessionSelect();
+      document.getElementById("q-saved").hidden = true;
+      fillQuestions(qDate);
     });
 
     document.getElementById("data-btn").addEventListener("click", function () {
