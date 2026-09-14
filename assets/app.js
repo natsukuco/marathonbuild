@@ -11,7 +11,7 @@
       var raw = localStorage.getItem(KEY);
       if (raw) { var s = JSON.parse(raw); s.log = s.log || {}; return s; }
     } catch (e) { /* private mode, blocked storage */ }
-    return { log: {}, theme: "auto", week: null };
+    return { log: {}, theme: "auto", week: null, goal: 16200 };
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
@@ -36,7 +36,46 @@
   PLAN.weeks.forEach(function (w) { w.s.forEach(function (s) { s.week = w.n; ALL.push(s); }); });
   var RUNS = ALL.filter(function (s) { return s.kind !== "rest"; });
 
+  /* ---------- goal ---------- */
+
+  var PLAN_GOAL = 16200;                 // 4:30:00, the target the plan was written for
+  var PLAN_MP = 384;                     // 6:24/km
+  var SPLIT_KM = [5, 10, 15, 21.1, 25, 30, 35, 40, PLAN.meta.distance];
+  // The plan's recommended profile, as seconds against an even split: out 9 s/km
+  // slower for 5 km, level by 10 km, then spending the last 7 km.
+  var REC_DELTA = [45, 60, 30, -3, -20, -40, -40, -40, -30];
+
+  function goalSec() { return state.goal || PLAN_GOAL; }
+  function mpSec() { return goalSec() / PLAN.meta.distance; }
+  function retargeted() { return Math.abs(goalSec() - PLAN_GOAL) > 1; }
+
+  function fmtPace(sec) {
+    sec = Math.round(sec);
+    return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+  }
+  function fmtClock(sec) {
+    sec = Math.round(sec);
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
+    return (h ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(x).padStart(2, "0");
+  }
+  // Marathon pace is pinned to the target, so it moves when the target moves.
+  // Easy and recovery paces are anchored to effort and stay exactly as written.
+  function subMp(text) {
+    if (!text || !retargeted()) return text;
+    return String(text).replace(/6:24/g, fmtPace(mpSec()));
+  }
+  function splitRows() {
+    var g = goalSec(), scale = mpSec() / PLAN_MP;
+    return SPLIT_KM.map(function (d, i) {
+      var even = g * d / PLAN.meta.distance;
+      return { km: d, even: even, rec: even + REC_DELTA[i] * scale };
+    });
+  }
+
   function fam(s) { return PLAN.family[s.kind]; }
+  // Sessions that hold a marathon-pace block: their average pace says nothing
+  // about MP, so the block pace is asked for separately.
+  function hasMp(s) { return s.kind === "mp" || (!!s.p && s.p.indexOf("\u2192") > -1); }
   function famColor(f) {
     return f === "aerobic" ? "var(--aerobic)" : f === "quality" ? "var(--quality)" : f === "strength" ? "var(--strength)" : "var(--rest)";
   }
@@ -66,6 +105,7 @@
     if (e.time) bits.push(hhmm(e.time));
     var p = paceOf(e.km, e.time);
     if (p) bits.push(p);
+    if (e.mp) bits.push("MP " + fmtPace(e.mp) + "/km");
     if (e.rpe) bits.push("RPE " + e.rpe);
     if (!bits.length) bits.push("done");
     if (e.act) bits.push(escapeHtml(e.act));
@@ -110,7 +150,40 @@
 
   /* ---------- import hook (assets/import.js) ---------- */
 
+  var hooks = [];
+
   window.MB = {
+    onRender: function (fn) { hooks.push(fn); },
+    log: function () { return state.log; },
+    sessions: RUNS,
+    all: ALL,
+    entry: entry,
+    fam: fam,
+    famColor: famColor,
+    hasMp: hasMp,
+    plannedPace: plannedPace,
+    paceOf: paceOf,
+    hhmm: hhmm,
+    fmtPace: fmtPace,
+    fmtClock: fmtClock,
+    fmtDate: fmtDate,
+    today: today,
+    goal: goalSec,
+    mp: mpSec,
+    retargeted: retargeted,
+    planGoal: PLAN_GOAL,
+    setGoal: function (sec) {
+      state.goal = sec;
+      save();
+      renderAll();
+    },
+    rehearsalDate: "2026-11-14",
+    rehearsalRpe: function () { return state.rehearsalRpe; },
+    setRehearsalRpe: function (v) {
+      state.rehearsalRpe = v || undefined;
+      save();
+      renderAll();
+    },
     sessionOn: function (d) {
       return ALL.filter(function (x) { return x.d === d && x.kind !== "rest"; })[0];
     },
@@ -160,7 +233,8 @@
       '<div class="count"><b class="num">' + (left > 0 ? left : 0) + '</b><span>' +
         (left > 1 ? "days to race" : left === 1 ? "day to race" : left === 0 ? "race day" : "raced") +
       '</span></div>' +
-      '<div class="meta"><b>' + m.goalTime + '</b>Sun 6 Dec 2026 · ' + m.goalPace + '/km</div>' +
+      '<div class="meta"><b>' + fmtClock(goalSec()) + '</b>Sun 6 Dec 2026 · ' + fmtPace(mpSec()) + '/km' +
+        (retargeted() ? ' · re-targeted' : "") + '</div>' +
       '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
       '<div class="sub"><span>Week ' + weekOf(t) + ' of 12 · ' + pct + '% elapsed</span>' +
       '<span class="num">' + done + '/' + RUNS.length + ' sessions · ' + Math.round(loggedKm()) + ' km</span></div>';
@@ -191,7 +265,7 @@
 
     var facts = [];
     if (s.km) facts.push("<b>" + (s.est ? "≈" : "") + s.km + " km</b> planned");
-    if (s.p) facts.push("<b>" + s.p + "</b> /km");
+    if (s.p) facts.push("<b>" + subMp(s.p) + "</b> /km");
     facts.push("Week " + s.week + " · " + PLAN.weeks[s.week - 1].phase);
 
     var e = entry(s.d);
@@ -205,7 +279,7 @@
 
     el.innerHTML =
       '<div class="head"><h2>' + s.t + '</h2><span class="date">' + lead + '<br>' + fmtLong(s.d) + '</span></div>' +
-      (s.x ? '<p>' + s.x + '</p>' : "") +
+      (s.x ? '<p>' + subMp(s.x) + '</p>' : "") +
       '<div class="facts">' + facts.join("<span>·</span>") + '</div>' +
       (e && e.done ? '<div class="logged num">Logged: ' + logLine(e) + '</div>' : "") +
       actions;
@@ -260,9 +334,10 @@
           '" style="--fam:' + famColor(f) + '">' +
         '<div class="when"><b>' + fmtDay(s.d) + '</b>' + fmtDate(s.d) + '</div>' +
         '<div class="what"><strong>' + s.t + '</strong>' +
-          (s.x ? '<span>' + s.x + '</span>' : "") +
+          (s.x ? '<span>' + subMp(s.x) + '</span>' : "") +
           (s.km || s.p ? '<div class="pacing">' +
-            (s.km ? (s.est ? "≈" : "") + s.km + " km" : "") + (s.km && s.p ? " · " : "") + (s.p ? s.p + "/km" : "") +
+            (s.km ? (s.est ? "≈" : "") + s.km + " km" : "") + (s.km && s.p ? " · " : "") +
+            (s.p ? subMp(s.p) + "/km" : "") +
           '</div>' : "") +
           (e && e.done ? '<div class="logged">' + logLine(e) + '</div>' : "") +
         '</div>' +
@@ -341,22 +416,27 @@
         PLAN.zones.map(function (z) {
           return '<tr><td><span class="swatch" style="background:' + famColor(z.fam) + '"></span>' + z.name +
             '<span style="display:block;color:var(--muted);font-size:12px;padding-left:11px">' + z.use + '</span></td>' +
-            '<td class="n" style="text-align:left;padding-right:10px">' + z.pace + '</td><td style="color:var(--muted)">' + z.feel + '</td></tr>';
+            '<td class="n" style="text-align:left;padding-right:10px">' + subMp(z.pace) + '</td><td style="color:var(--muted)">' + z.feel + '</td></tr>';
         }).join("") + '</tbody></table></div>' +
-        '<p style="margin:0;font-size:13px;color:var(--muted)">4:30:00 over 42.195 km is 6:24/km (10:18/mile). You hold ~6:00/km, so goal pace sits inside your current speed — durability past 30 km and heat are the limiters, not leg speed.</p>';
+        '<p style="margin:0;font-size:13px;color:var(--muted)">' + fmtClock(goalSec()) + ' over 42.195 km is ' +
+        fmtPace(mpSec()) + '/km. You hold ~6:00/km, so goal pace sits inside your current speed — durability past 30 km and heat are the limiters, not leg speed.</p>';
       return;
     }
 
     if (tab === "splits") {
-      var s = PLAN.splits;
-      el.innerHTML = '<div class="scroll"><table><thead><tr><th>Split</th><th class="n">Even 6:24</th><th class="n">Recommended</th></tr></thead><tbody>' +
-        s.marks.map(function (m, i) {
-          var last = i === s.marks.length - 1;
-          return '<tr' + (last ? ' style="font-weight:600"' : "") + '><td>' + m + '</td>' +
-            '<td class="n" style="color:var(--muted)">' + s.even[i] + '</td>' +
-            '<td class="n" style="color:' + (last ? "var(--quality)" : "var(--ink)") + '">' + s.recommended[i] + '</td></tr>';
+      var rows = splitRows();
+      el.innerHTML = '<div class="scroll"><table><thead><tr><th>Split</th>' +
+        '<th class="n">Even ' + fmtPace(mpSec()) + '</th><th class="n">Recommended</th></tr></thead><tbody>' +
+        rows.map(function (r, i) {
+          var last = i === rows.length - 1;
+          return '<tr' + (last ? ' style="font-weight:600"' : "") + '><td>' +
+            (last ? "Finish" : (r.km + " km")) + '</td>' +
+            '<td class="n" style="color:var(--muted)">' + fmtClock(r.even) + '</td>' +
+            '<td class="n" style="color:' + (last ? "var(--quality)" : "var(--ink)") + '">' + fmtClock(r.rec) + '</td></tr>';
         }).join("") + '</tbody></table></div>' +
-        '<p style="margin:0;font-size:13px;color:var(--muted)">' + s.note + '</p>';
+        '<p style="margin:0;font-size:13px;color:var(--muted)">' + PLAN.splits.note +
+        (retargeted() ? ' These are recomputed for a ' + fmtClock(goalSec()) +
+          ' target, keeping the plan\'s own pacing shape.' : "") + '</p>';
       return;
     }
 
@@ -459,6 +539,13 @@
     document.getElementById("q-time").value = e.time ? hhmm(e.time) : "";
     document.getElementById("q-note").value = e.note || "";
     setRpe(e.rpe);
+
+    var mpLi = document.getElementById("q-mp-item");
+    mpLi.hidden = !hasMp(sess);
+    document.getElementById("q-mp").value = e.mp ? fmtPace(e.mp) : "";
+    document.getElementById("q-mp-hint").innerHTML =
+      "Just the marathon-pace kilometres, not the whole run. Target is <b>" + fmtPace(mpSec()) + "</b>/km.";
+
     updatePace();
   }
 
@@ -489,11 +576,15 @@
   function saveQuestions() {
     var km = parseFloat(document.getElementById("q-km").value);
     var prev = state.log[qDate] || {};
+    var sess = ALL.filter(function (x) { return x.d === qDate; })[0];
+    var mpRaw = document.getElementById("q-mp").value.trim();
+    var mpVal = hasMp(sess) && mpRaw ? secs(mpRaw) : undefined;
     state.log[qDate] = {
       done: true,
       km: isFinite(km) && km > 0 ? Math.round(km * 100) / 100 : undefined,
       time: secs(document.getElementById("q-time").value),
       rpe: getRpe(),
+      mp: mpVal,
       note: document.getElementById("q-note").value.trim() || undefined,
       act: prev.act,
       src: "manual"
@@ -547,6 +638,7 @@
     renderWeek();
     renderChart();
     renderRef();
+    hooks.forEach(function (fn) { try { fn(); } catch (e) { /* a panel must not break the page */ } });
   }
 
   document.addEventListener("click", function (ev) {

@@ -46,6 +46,22 @@
     </p>
   </section>
 
+  <section class="panel" id="perf">
+    <header>
+      <h2>Performance</h2>
+      <span class="eyebrow">from what you log</span>
+    </header>
+    <div id="perf-body"></div>
+  </section>
+
+  <section class="panel" id="target">
+    <header>
+      <h2>Race target</h2>
+      <span class="eyebrow" id="target-eyebrow"></span>
+    </header>
+    <div id="target-body"></div>
+  </section>
+
   <section class="panel">
     <header>
       <h2>Reference</h2>
@@ -114,8 +130,13 @@
           <div class="rpe" id="q-rpe" role="radiogroup" aria-labelledby="q-rpe-label"></div>
           <p class="hint">1 is a stroll · 5 easy · 7 comfortably hard · 9 grinding · 10 all out</p>
         </li>
+        <li id="q-mp-item" hidden>
+          <label for="q-mp"><span class="qn">5</span> What pace were the marathon-pace blocks?</label>
+          <div class="unit"><input id="q-mp" type="text" inputmode="text" placeholder="6:24"><span>/km</span></div>
+          <p class="hint" id="q-mp-hint"></p>
+        </li>
         <li>
-          <label for="q-note"><span class="qn">5</span> Anything worth remembering?</label>
+          <label for="q-note"><span class="qn">6</span> Anything worth remembering?</label>
           <textarea id="q-note" rows="2" placeholder="Heat, fuelling, how the legs felt"></textarea>
         </li>
       </ol>
@@ -155,6 +176,7 @@
 
 <script src="assets/plan.js"></script>
 <script src="assets/app.js"></script>
+<script src="assets/perf.js"></script>
 <script src="assets/import.js"></script>
 </body>
 </html>

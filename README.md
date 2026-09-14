@@ -125,6 +125,45 @@ for a plan with five sessions a week. Dropping the CSV in once a week costs seco
 - **Back up log** in the footer prints your whole log as one line of JSON. Copy it
   somewhere safe; paste it back into the same box on a new device to restore.
 
+## Performance
+
+A panel that reports what you logged, and never rewrites the plan:
+
+- **Rolling load** — km in the last 7 and 28 days, plus session adherence to date.
+- **Easy-run pace against plan** — every easy and long run plotted as seconds per km
+  against its planned pace, with a ±15 s/km band. Runs more than 20 s/km *faster*
+  than planned turn amber, because that is the failure mode your plan names: easy
+  days run hard are what turn a 71 km week into an injury. Sessions with an MP block
+  are excluded — their average pace would mean nothing.
+- **Marathon-pace blocks** — logged separately, because a 16 km session with 3 × 3 km
+  at MP averages out to a number that tells you nothing. When a session has an MP
+  block, the questionnaire asks for the pace of those kilometres alone, and they are
+  tracked against target.
+- **Volume, planned against actual** — the last four weeks, with hit rate.
+
+## Race target
+
+The one place the app is allowed to change the plan, because the plan says so.
+
+The target starts at 4:30:00. Once you log the **week 9 dress rehearsal** (32 km,
+Saturday 14 November), the panel asks the single question the plan hangs the decision
+on — how the final 10 km at marathon pace felt — and applies the plan's own rule:
+
+| Final 10 km | Verdict |
+| --- | --- |
+| RPE ≤ 7 | 4:30 is safe, and 4:25 is on the table |
+| RPE 8 | Hold 4:30 |
+| RPE ≥ 9, grinding | Re-target 4:40–4:45 |
+
+Changing the target updates everything downstream: the countdown header, the race
+split table (recomputed from the new goal, keeping the plan's own pacing shape — out
+9 s/km slow for 5 km, level by 10 km, spending the last 7), the pace zones, and the
+marathon-pace figure inside every session's description. **Easy and recovery paces
+never move** — those are anchored to effort, not to the finish time.
+
+You can also set the target by hand at any time. Nothing else about the plan adapts:
+distances, sessions and the calendar stay exactly as written.
+
 ## The plan in one screen
 
 - 5 sessions a week: Tuesday quality, Wednesday gym, Thursday marathon-pace work,
@@ -142,6 +181,7 @@ widget.html            compact home-screen card (self-contained styles)
 assets/plan.js         the 12-week plan as data — every session, pace, zone and gym block
 assets/app.js          state, rendering, weekly volume chart
 assets/import.js       Strava CSV / GPX / TCX / typed-line import, all client-side
+assets/perf.js         performance readouts and the race-target decision
 assets/style.css       design tokens and components (light + dark)
 manifest.webmanifest   PWA install metadata
 sw.js                  offline cache
