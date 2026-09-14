@@ -50,12 +50,53 @@ Two extras the widget URL accepts:
 > ticked-off sessions only appear there if the host shares Chrome's storage. Tick
 > sessions in the installed app; treat the widget as the glance surface.
 
+## Getting your Strava / Suunto sessions in
+
+**Import sessions** in the footer takes three kinds of input, all parsed in the
+browser — no upload, no account, no API key. Each activity is matched to the plan
+**by date**, shown in a preview you can untick row by row, and only then written to
+your log. Days with no session in the plan are skipped.
+
+| Source | How to get the file |
+| --- | --- |
+| **Strava, everything at once** | Settings → *My Account* → **Download or Delete Your Account** → *Request your archive*. The email lands with a zip; the file you want is `activities.csv`. Drop the whole CSV in — it reads every activity and logs the ones that fall on plan days. |
+| **Strava, one activity** | Activity page → ⋯ → **Export GPX**. |
+| **Suunto** | Suunto app → activity → **Export** → GPX or TCX. `.fit` is skipped — export the same activity as GPX or TCX instead. |
+| **A screenshot, or anything else** | Type it: one session per line in the paste box, e.g. `2026-09-16 6.2km 42:10 rpe 4 hot, felt fine`. Date, distance, time, `rpe N` and a note are picked out in any order. Or send the screenshot to Claude and have it write the lines for you. |
+
+Suunto users: if the Suunto app is already set to auto-sync to Strava, you never need
+to touch Suunto exports — the Strava CSV has everything.
+
+Zero-distance activities (a gym session, a yoga session) import fine: they log the
+duration. They arrive unticked unless they land on a gym day, so a weights session
+never silently marks a run complete.
+
+Once a session is logged with a time, the day row shows your **actual pace against
+the planned pace** — which is the number that tells you whether the heat rule is
+biting or your easy days have drifted.
+
+### Live Strava sync — what it would take
+
+Not possible from a static page alone: Strava's API uses OAuth, and the token
+exchange needs a client secret, which cannot live in a page anyone can view-source.
+Doing it properly means:
+
+1. Register an API application at [strava.com/settings/api](https://www.strava.com/settings/api).
+2. Put a small serverless function in front of it (a free Cloudflare Worker or Netlify
+   function) holding the client secret, doing the OAuth exchange, and refreshing the token.
+3. The dashboard calls that function for `/athlete/activities` since the last sync and
+   feeds the results through the same matcher the file import already uses.
+
+That is roughly an afternoon's work and adds a piece of infrastructure to maintain,
+for a plan with five sessions a week. Dropping the CSV in once a week costs seconds.
+
 ## Using it
 
 - **Tick a session** with the circle on the right of any day row — it stores the planned
   distance as your actual.
-- **Log it** on today's card to record real distance, RPE and a note (heat, fuelling,
-  how the legs felt) instead of the planned figure.
+- **Log it** on today's card to record real distance, time, RPE and a note (heat,
+  fuelling, how the legs felt) instead of the planned figure.
+- **Import sessions** pulls in real activities from Strava or Suunto — see above.
 - **Tap a bar** in the volume chart to jump to that week.
 - **Back up log** in the footer prints your whole log as one line of JSON. Copy it
   somewhere safe; paste it back into the same box on a new device to restore.
@@ -76,6 +117,7 @@ index.html             dashboard shell
 widget.html            compact home-screen card (self-contained styles)
 assets/plan.js         the 12-week plan as data — every session, pace, zone and gym block
 assets/app.js          state, rendering, weekly volume chart
+assets/import.js       Strava CSV / GPX / TCX / typed-line import, all client-side
 assets/style.css       design tokens and components (light + dark)
 manifest.webmanifest   PWA install metadata
 sw.js                  offline cache

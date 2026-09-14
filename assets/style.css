@@ -347,3 +347,57 @@ footer a { color: var(--ink-2); }
 .c-lbl { font-family: var(--f-data); font-size: 8.5px; fill: var(--muted); }
 .c-lbl.on { fill: var(--ink); font-weight: 600; }
 .c-val { font-family: var(--f-data); font-size: 9px; font-weight: 600; fill: var(--quality); }
+
+/* ---------- import sheet ---------- */
+/* These live inside .sheet, whose generic `label` rule is more specific than a
+   bare class — scope them so the field-label styling does not win. */
+
+.sheet .grid.three { grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+dialog { max-height: 92dvh; }
+.sheet { overflow-y: auto; }
+
+.sheet label.drop {
+  display: flex; flex-direction: column; gap: 3px; align-items: center; text-align: center;
+  border: 1.5px dashed var(--line); border-radius: 10px; padding: 18px 14px;
+  background: var(--ground); cursor: pointer;
+  font-family: var(--f-body); font-size: 13px; font-weight: 400;
+  text-transform: none; letter-spacing: 0; color: var(--muted);
+}
+.sheet label.drop b {
+  font-family: var(--f-display); font-size: 17px; font-weight: 600;
+  color: var(--ink); letter-spacing: .02em; text-transform: none;
+}
+.sheet label.drop span { font-size: 12px; }
+.sheet label.drop code { font-family: var(--f-data); font-size: 11.5px; color: var(--ink-2); }
+.sheet label.drop:hover, .sheet label.drop.over { border-color: var(--quality); color: var(--ink-2); }
+
+.imp-list { display: flex; flex-direction: column; gap: 0; }
+
+.sheet label.imp-row {
+  display: grid; grid-template-columns: 20px 62px 1fr auto; gap: 10px; align-items: center;
+  padding: 9px 2px; border-bottom: 1px solid var(--line-soft);
+  font-family: var(--f-body); font-size: 14px; font-weight: 400;
+  text-transform: none; letter-spacing: 0; color: var(--ink); cursor: pointer;
+}
+.sheet label.imp-row.off { opacity: .5; cursor: default; }
+.sheet label.imp-row input { width: 17px; height: 17px; accent-color: var(--done); margin: 0; }
+
+.imp-when { font-family: var(--f-data); font-size: 11.5px; color: var(--muted); line-height: 1.25; }
+.imp-what { min-width: 0; }
+.imp-what b { display: block; font-size: 14px; font-weight: 600; line-height: 1.25; }
+.imp-what span { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-num { font-family: var(--f-data); font-size: 13px; text-align: right; white-space: nowrap; line-height: 1.25; }
+.imp-num span { display: block; font-size: 11px; color: var(--muted); }
+.imp-msg {
+  margin: 10px 0 0; font-size: 12.5px; color: var(--muted);
+  font-family: var(--f-body); font-weight: 400; text-transform: none; letter-spacing: 0;
+}
+.imp-msg code { font-family: var(--f-data); font-size: 11.5px; color: var(--ink-2); }
+
+@media (max-width: 430px) {
+  .sheet .grid.three { grid-template-columns: 1fr 1fr; }
+  .sheet label.imp-row { grid-template-columns: 20px 1fr auto; row-gap: 2px; }
+  .imp-when { grid-column: 2 / -1; }
+  .imp-what { grid-column: 2; }
+  .imp-num { grid-column: 3; }
+}

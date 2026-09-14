@@ -63,7 +63,8 @@
   <footer>
     <p style="margin:0 0 8px">
       Everything you tick is stored on this device only — no account, no server. Works offline once opened.
-      <button class="btn sm ghost" id="data-btn" style="margin-left:4px">Back up log</button>
+      <button class="btn sm" id="import-btn" style="margin-left:4px">Import sessions</button>
+      <button class="btn sm ghost" id="data-btn">Back up log</button>
     </p>
     <div id="data-io" hidden style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px">
       <label for="f-data" style="font-size:12px">Copy this line to back up, or paste one in and restore.</label>
@@ -79,14 +80,44 @@
   </footer>
 </main>
 
+<dialog id="import">
+  <form method="dialog" class="sheet">
+    <div>
+      <h2 style="font-size:22px">Import from Strava or Suunto</h2>
+      <p style="margin:2px 0 0;font-size:12.5px;color:var(--muted)">
+        Files are read on this device and matched to the plan by date. Nothing is uploaded.
+      </p>
+    </div>
+
+    <label id="import-drop" for="import-file" class="drop">
+      <b>Choose files</b> or drop them here
+      <span>Strava <code>activities.csv</code> from your data export · <code>.gpx</code> · <code>.tcx</code></span>
+      <input id="import-file" type="file" multiple accept=".csv,.gpx,.tcx,.xml,.txt" hidden>
+    </label>
+
+    <label for="import-text">Or paste one session per line
+      <textarea id="import-text" rows="3" placeholder="2026-09-16  6.2 km  42:10  rpe 4  hot, felt fine"></textarea>
+    </label>
+    <div><button type="button" class="btn sm" id="import-read">Read pasted lines</button></div>
+
+    <div id="import-preview" class="imp-list"></div>
+
+    <div class="row">
+      <button type="button" class="btn ghost" onclick="document.getElementById('import').close()">Cancel</button>
+      <button type="button" class="btn primary" id="import-apply" hidden>Log sessions</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="sheet">
   <form method="dialog" class="sheet">
     <div>
       <h2 id="sheet-title" style="font-size:22px"></h2>
       <p id="sheet-sub" class="num" style="margin:2px 0 0;font-size:12px;color:var(--muted)"></p>
     </div>
-    <div class="grid">
+    <div class="grid three">
       <label for="f-km">Distance (km)<input id="f-km" type="number" step="0.1" inputmode="decimal"></label>
+      <label for="f-time">Time<input id="f-time" type="text" inputmode="text" placeholder="42:10"></label>
       <label for="f-rpe">RPE 1–10<input id="f-rpe" type="number" min="1" max="10" step="1" inputmode="numeric"></label>
     </div>
     <label for="f-note">Note<textarea id="f-note" placeholder="Heat, fuelling, how the legs felt"></textarea></label>
@@ -99,5 +130,6 @@
 
 <script src="assets/plan.js"></script>
 <script src="assets/app.js"></script>
+<script src="assets/import.js"></script>
 </body>
 </html>

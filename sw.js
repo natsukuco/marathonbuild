@@ -1,11 +1,12 @@
 /* Offline shell — the dashboard has to work at 05:30 with no signal. */
-const CACHE = "marathon430-v1";
+const CACHE = "marathon430-v2";
 const SHELL = [
   "index.html",
   "widget.html",
   "assets/style.css",
   "assets/plan.js",
   "assets/app.js",
+  "assets/import.js",
   "icon.svg",
   "manifest.webmanifest"
 ];

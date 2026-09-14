@@ -41,6 +41,37 @@
     return f === "aerobic" ? "var(--aerobic)" : f === "quality" ? "var(--quality)" : f === "strength" ? "var(--strength)" : "var(--rest)";
   }
   function entry(d) { return state.log[d] || null; }
+
+  function hhmm(sec) {
+    if (!sec) return "";
+    sec = Math.round(sec);
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
+    return h ? h + ":" + String(m).padStart(2, "0") + ":" + String(x).padStart(2, "0")
+             : m + ":" + String(x).padStart(2, "0");
+  }
+  function secs(str) {
+    var m = String(str).trim().match(/^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?$/);
+    if (!m) { var n = parseFloat(str); return isFinite(n) && n > 0 ? n * 60 : undefined; }
+    return m[3] ? +m[1] * 3600 + +m[2] * 60 + +m[3] : +m[1] * 60 + +m[2];
+  }
+  function paceOf(km, sec) {
+    if (!km || !sec) return "";
+    var p = Math.round(sec / km);
+    return Math.floor(p / 60) + ":" + String(p % 60).padStart(2, "0") + "/km";
+  }
+  function logLine(e) {
+    if (!e || !e.done) return "";
+    var bits = [];
+    if (e.km) bits.push(e.km + " km");
+    if (e.time) bits.push(hhmm(e.time));
+    var p = paceOf(e.km, e.time);
+    if (p) bits.push(p);
+    if (e.rpe) bits.push("RPE " + e.rpe);
+    if (!bits.length) bits.push("done");
+    if (e.act) bits.push(escapeHtml(e.act));
+    if (e.note) bits.push(escapeHtml(e.note));
+    return bits.join(" · ");
+  }
   function isDone(d) { var e = entry(d); return !!(e && e.done); }
 
   function weekOf(dateStr) {
@@ -76,6 +107,30 @@
     var hit = due.filter(function (s) { return isDone(s.d); });
     return { hit: hit.length, due: due.length };
   }
+
+  /* ---------- import hook (assets/import.js) ---------- */
+
+  window.MB = {
+    sessionOn: function (d) {
+      return ALL.filter(function (x) { return x.d === d && x.kind !== "rest"; })[0];
+    },
+    applyImport: function (list) {
+      list.forEach(function (a) {
+        var prev = state.log[a.d] || {};
+        state.log[a.d] = {
+          done: true,
+          km: a.km,
+          time: a.time,
+          rpe: a.rpe != null ? a.rpe : prev.rpe,
+          note: a.note || prev.note,
+          act: a.name || prev.act,
+          src: a.src
+        };
+      });
+      save();
+      renderAll();
+    }
+  };
 
   /* ---------- theme ---------- */
 
@@ -149,9 +204,7 @@
       '<div class="head"><h2>' + s.t + '</h2><span class="date">' + lead + '<br>' + fmtLong(s.d) + '</span></div>' +
       (s.x ? '<p>' + s.x + '</p>' : "") +
       '<div class="facts">' + facts.join("<span>·</span>") + '</div>' +
-      (e && e.done && (e.km || e.rpe || e.note)
-        ? '<div class="logged num">Logged: ' + (e.km ? e.km + " km" : "done") + (e.rpe ? " · RPE " + e.rpe : "") + (e.note ? " · " + escapeHtml(e.note) : "") + '</div>'
-        : "") +
+      (e && e.done ? '<div class="logged num">Logged: ' + logLine(e) + '</div>' : "") +
       actions;
   }
 
@@ -208,9 +261,7 @@
           (s.km || s.p ? '<div class="pacing">' +
             (s.km ? (s.est ? "≈" : "") + s.km + " km" : "") + (s.km && s.p ? " · " : "") + (s.p ? s.p + "/km" : "") +
           '</div>' : "") +
-          (e && e.done && (e.km || e.rpe || e.note)
-            ? '<div class="logged">' + (e.km ? e.km + " km" : "done") + (e.rpe ? " · RPE " + e.rpe : "") + (e.note ? " · " + escapeHtml(e.note) : "") + '</div>'
-            : "") +
+          (e && e.done ? '<div class="logged">' + logLine(e) + '</div>' : "") +
         '</div>' +
         (rest
           ? '<button class="tick" disabled aria-hidden="true">–</button>'
@@ -348,6 +399,7 @@
     document.getElementById("sheet-title").textContent = s.t;
     document.getElementById("sheet-sub").textContent = fmtLong(d) + (s.km ? " · " + (s.est ? "≈" : "") + s.km + " km planned" : "");
     document.getElementById("f-km").value = e.km != null ? e.km : (s.km || "");
+    document.getElementById("f-time").value = e.time ? hhmm(e.time) : "";
     document.getElementById("f-rpe").value = e.rpe != null ? e.rpe : "";
     document.getElementById("f-note").value = e.note || "";
     document.getElementById("sheet").showModal();
@@ -357,11 +409,16 @@
     var km = parseFloat(document.getElementById("f-km").value);
     var rpe = parseFloat(document.getElementById("f-rpe").value);
     var note = document.getElementById("f-note").value.trim();
+    var time = secs(document.getElementById("f-time").value);
+    var prev = state.log[sheetDate] || {};
     state.log[sheetDate] = {
       done: true,
       km: isFinite(km) ? Math.round(km * 10) / 10 : undefined,
+      time: time,
       rpe: isFinite(rpe) ? rpe : undefined,
-      note: note || undefined
+      note: note || undefined,
+      act: prev.act,
+      src: prev.src
     };
     save();
     document.getElementById("sheet").close();
