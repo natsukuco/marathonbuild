@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Marathon 4:30 target">
+  <rect width="512" height="512" rx="96" fill="#101A1C"/>
+  <circle cx="256" cy="256" r="164" fill="none" stroke="#24383C" stroke-width="26"/>
+  <circle cx="256" cy="256" r="164" fill="none" stroke="#E8663A" stroke-width="26" stroke-linecap="round"
+          stroke-dasharray="773 258" transform="rotate(-90 256 256)"/>
+  <text x="256" y="238" text-anchor="middle" font-family="'Barlow Condensed','Arial Narrow',sans-serif"
+        font-size="132" font-weight="700" fill="#E8EFEC" letter-spacing="2">4:30</text>
+  <text x="256" y="300" text-anchor="middle" font-family="'IBM Plex Mono',monospace"
+        font-size="46" font-weight="500" fill="#2FA08F" letter-spacing="3">42.2</text>
+  <text x="256" y="356" text-anchor="middle" font-family="'IBM Plex Mono',monospace"
+        font-size="34" fill="#8CA3A2" letter-spacing="6">6:24/KM</text>
+</svg>

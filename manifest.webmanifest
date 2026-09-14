@@ -1,0 +1,18 @@
+{
+  "name": "Sub-4:30 Console",
+  "short_name": "4:30",
+  "description": "12-week marathon build to 4:30:00 — race Sunday 6 December 2026.",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101A1C",
+  "theme_color": "#101A1C",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Widget view", "short_name": "Widget", "url": "widget.html" }
+  ]
+}

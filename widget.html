@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marathon Widget</title>
+<meta name="theme-color" content="#101A1C">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --ground: #101A1C; --surface: #172528; --line: #2A3D41;
+    --ink: #E8EFEC; --ink-2: #BCCBC8; --muted: #8CA3A2;
+    --aerobic: #2FA08F; --quality: #E8663A; --strength: #5B8FD6; --rest: #6E8184;
+    --track: #24383C;
+    --f-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+    --f-body: "IBM Plex Sans", system-ui, sans-serif;
+    --f-data: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  :root[data-theme="light"] {
+    --ground: #F3F6F5; --surface: #FFFFFF; --line: #D3DCDA;
+    --ink: #0F1A1C; --ink-2: #33474A; --muted: #5A6E6D;
+    --aerobic: #00897A; --quality: #CE4E24; --strength: #2F63BC; --rest: #8695A1;
+    --track: #DCE4E2;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--ground); color: var(--ink);
+    font-family: var(--f-body); -webkit-text-size-adjust: 100%;
+    display: grid;
+  }
+  a.card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    text-decoration: none; color: inherit;
+    padding: 13px 15px;
+    min-height: 100%;
+    border-left: 4px solid var(--fam, var(--quality));
+    background: var(--surface);
+  }
+  .top { display: flex; align-items: center; gap: 14px; }
+  .days { display: flex; align-items: baseline; gap: 6px; flex: 0 0 auto; }
+  .days b {
+    font-family: var(--f-display); font-weight: 700; font-size: 52px; line-height: .8;
+    color: var(--quality); font-variant-numeric: tabular-nums;
+  }
+  .days span {
+    font-family: var(--f-display); font-size: 11px; line-height: 1.1; text-transform: uppercase;
+    letter-spacing: .09em; color: var(--muted); width: 38px;
+  }
+  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .lbl {
+    font-family: var(--f-display); font-size: 12px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--fam, var(--muted)); font-weight: 600;
+  }
+  .sess {
+    font-size: 17px; font-weight: 600; line-height: 1.15;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .meta {
+    font-family: var(--f-data); font-size: 11px; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px;
+  }
+  .bar { height: 3px; background: var(--track); border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--quality); }
+  .foot {
+    display: flex; justify-content: space-between; gap: 10px;
+    font-family: var(--f-data); font-size: 10.5px; color: var(--muted); margin-top: -6px;
+  }
+  @media (max-width: 320px) {
+    .days b { font-size: 40px; }
+    .days span { width: 34px; font-size: 10px; }
+    .sess { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<a class="card" id="card" href="index.html"></a>
+
+<script src="assets/plan.js"></script>
+<script>
+(function () {
+  "use strict";
+  var log = {};
+  try { log = (JSON.parse(localStorage.getItem("marathon430.v1") || "{}").log) || {}; } catch (e) {}
+  try {
+    var th = JSON.parse(localStorage.getItem("marathon430.v1") || "{}").theme;
+    if (th && th !== "auto") document.documentElement.setAttribute("data-theme", th);
+    else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
+      document.documentElement.setAttribute("data-theme", "light");
+    }
+  } catch (e) {}
+
+  var q = new URLSearchParams(location.search);
+  if (q.get("theme")) document.documentElement.setAttribute("data-theme", q.get("theme"));
+
+  function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function parse(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  var t = iso(new Date());
+  var left = Math.round((parse(PLAN.meta.raceDate) - parse(t)) / 86400000);
+
+  var all = [];
+  PLAN.weeks.forEach(function (w) { w.s.forEach(function (s) { s.week = w.n; all.push(s); }); });
+  var runs = all.filter(function (s) { return s.kind !== "rest"; });
+
+  var cur = all.filter(function (s) { return s.d === t; })[0];
+  var lead = "Today";
+  if (!cur) {
+    cur = runs.filter(function (s) { return s.d > t; })[0];
+    if (cur) {
+      var d = Math.round((parse(cur.d) - parse(t)) / 86400000);
+      lead = d === 1 ? "Tomorrow" : "In " + d + " days";
+    }
+  }
+
+  var famColor = { aerobic: "var(--aerobic)", quality: "var(--quality)", strength: "var(--strength)", rest: "var(--rest)" };
+  var card = document.getElementById("card");
+
+  if (!cur) {
+    card.innerHTML = '<div class="top"><div class="days"><b>0</b><span>days to go</span></div>' +
+      '<div class="info"><div class="lbl">Block complete</div><div class="sess">Race run</div></div></div>';
+    return;
+  }
+
+  var f = PLAN.family[cur.kind];
+  card.style.setProperty("--fam", famColor[f]);
+
+  var done = runs.filter(function (s) { return log[s.d] && log[s.d].done; }).length;
+  var totalDays = Math.round((parse(PLAN.meta.raceDate) - parse(PLAN.meta.startDate)) / 86400000);
+  var gone = Math.min(Math.max(Math.round((parse(t) - parse(PLAN.meta.startDate)) / 86400000), 0), totalDays);
+  var pct = Math.round((gone / totalDays) * 100);
+  var isDone = !!(log[cur.d] && log[cur.d].done);
+
+  var meta = [];
+  if (cur.km) meta.push((cur.est ? "≈" : "") + cur.km + " km");
+  if (cur.p) meta.push(cur.p + "/km");
+  meta.push("Wk " + cur.week + "/12");
+
+  card.innerHTML =
+    '<div class="top">' +
+      '<div class="days"><b>' + (left > 0 ? left : 0) + '</b><span>' +
+        (left === 1 ? "day to go" : left > 0 ? "days to go" : "race day") + '</span></div>' +
+      '<div class="info">' +
+        '<div class="lbl">' + lead + (isDone ? " · done ✓" : "") + '</div>' +
+        '<div class="sess">' + cur.t + '</div>' +
+        '<div class="meta">' + meta.join("  ·  ") + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
+    '<div class="foot"><span>' + PLAN.weeks[cur.week - 1].phase + ' · target ' + PLAN.meta.goalTime + '</span>' +
+    '<span>' + done + '/' + runs.length + ' sessions</span></div>';
+})();
+</script>
+</body>
+</html>
