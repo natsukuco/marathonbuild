@@ -1,7 +1,33 @@
-# Sub-4:30 Console
+# Sub-4:30 System
 
-An offline-first training dashboard for a 12-week marathon build to **4:30:00** —
+An offline-first training interface for a 12-week marathon build to **4:30:00** —
 start Wednesday 16 September 2026, race Sunday 6 December 2026, goal pace 6:24/km.
+
+The interface is styled as a hunter's status window: glowing panels with corner
+brackets on a dark grid, a rank badge and XP meter, daily quests, attribute bars
+and achievements that unlock as you train. An original design in that genre's
+visual language — no artwork, names or assets from any existing work. Single dark
+theme by deliberate choice; every colour is painted explicitly.
+
+## Progression
+
+All of it computed from sessions actually logged — nothing is awarded for opening
+the app.
+
+- **XP and level** — each cleared session pays 10 XP plus 2 per km plus a bonus by
+  type (long run 15, MP session 12, quality 10, gym 8, race 200). Every 100 XP is a
+  level; levels map to ranks E → D → C → B → A → S. A full block lands around S.
+- **Attributes** — six bars, each derived from real data: Endurance (longest run
+  against the 32 km peak), Stamina (28-day volume), Speed (best MP block against
+  target), Strength (gym sessions cleared), Discipline (adherence to date), and
+  Recovery — the share of easy runs kept within 20 s/km of plan, which is the plan's
+  own test of whether easy days are actually easy.
+- **17 achievements**, ranked E to S, each tied to a real threshold in this plan:
+  first session, 10 km, a clean week, 5 gym sessions, a half-marathon distance, three
+  easy runs held in the band, 60 km in a week, an MP block at or under target, the
+  30 km long run, 70 km in week 7, the 32 km dress rehearsal, 500 km logged, holding
+  the taper, and finishing on 6 December. Locked ones show the condition but not the
+  name. Unlocking one raises a system notification.
 
 Two views, one shared training log:
 

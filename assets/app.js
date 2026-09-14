@@ -11,7 +11,7 @@
       var raw = localStorage.getItem(KEY);
       if (raw) { var s = JSON.parse(raw); s.log = s.log || {}; return s; }
     } catch (e) { /* private mode, blocked storage */ }
-    return { log: {}, theme: "auto", week: null, goal: 16200 };
+    return { log: {}, theme: "auto", week: null, goal: 16200, seenAch: [] };
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
@@ -177,6 +177,11 @@
       save();
       renderAll();
     },
+    seen: function () { return state.seenAch || (state.seenAch = []); },
+    markSeen: function (ids) {
+      state.seenAch = ids.slice();
+      save();
+    },
     rehearsalDate: "2026-11-14",
     rehearsalRpe: function () { return state.rehearsalRpe; },
     setRehearsalRpe: function (v) {
@@ -210,14 +215,6 @@
 
   /* ---------- theme ---------- */
 
-  function applyTheme() {
-    var r = document.documentElement;
-    if (state.theme === "auto") r.removeAttribute("data-theme");
-    else r.setAttribute("data-theme", state.theme);
-    var b = document.getElementById("theme-btn");
-    if (b) b.textContent = state.theme === "auto" ? "Auto" : state.theme === "dark" ? "Dark" : "Light";
-  }
-
   /* ---------- render: race strip ---------- */
 
   function renderStrip() {
@@ -226,18 +223,30 @@
     var total = daysBetween(m.startDate, m.raceDate);
     var elapsed = Math.min(Math.max(daysBetween(m.startDate, t), 0), total);
     var pct = Math.round((elapsed / total) * 100);
-
-    var done = RUNS.filter(function (s) { return isDone(s.d); }).length;
+    var wk = weekOf(t);
 
     document.getElementById("strip").innerHTML =
-      '<div class="count"><b class="num">' + (left > 0 ? left : 0) + '</b><span>' +
-        (left > 1 ? "days to race" : left === 1 ? "day to race" : left === 0 ? "race day" : "raced") +
-      '</span></div>' +
-      '<div class="meta"><b>' + fmtClock(goalSec()) + '</b>Sun 6 Dec 2026 · ' + fmtPace(mpSec()) + '/km' +
-        (retargeted() ? ' · re-targeted' : "") + '</div>' +
-      '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
-      '<div class="sub"><span>Week ' + weekOf(t) + ' of 12 · ' + pct + '% elapsed</span>' +
-      '<span class="num">' + done + '/' + RUNS.length + ' sessions · ' + Math.round(loggedKm()) + ' km</span></div>';
+      '<div class="wtitle">Status</div>' +
+      '<div class="status-top">' +
+        '<div class="rank" id="rank-badge"><b>E</b></div>' +
+        '<div class="status-id">' +
+          '<span class="lv" id="level-line">Level <i>1</i></span>' +
+          '<span class="who">Target ' + fmtClock(goalSec()) + ' · ' + fmtPace(mpSec()) + '/km · ' +
+            PLAN.meta.city + '</span>' +
+        '</div>' +
+        '<div class="status-clock"><b class="num">' + (left > 0 ? left : 0) + '</b><span>' +
+          (left > 1 ? "days left" : left === 1 ? "day left" : left === 0 ? "race day" : "cleared") +
+        '</span></div>' +
+      '</div>' +
+      '<div id="status-extra"></div>' +
+      '<div class="meter">' +
+        '<div class="bar gold"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="legend-row"><span>Week <b>' + wk + '</b> of 12 · ' + PLAN.weeks[wk - 1].phase + '</span>' +
+        '<span><b>' + pct + '%</b> of the block elapsed</span></div>' +
+      '</div>';
+
+    var sub = document.getElementById("week-sub");
+    if (sub) sub.textContent = "Week " + (state.week || wk);
   }
 
   /* ---------- render: today ---------- */
@@ -248,40 +257,49 @@
     var t = today();
 
     if (!cur.s) {
-      el.style.setProperty("--fam", "var(--quality)");
-      el.innerHTML = '<div class="head"><h2>Block complete</h2></div>' +
-        '<p>' + Math.round(loggedKm()) + ' km logged across 12 weeks. Whatever the clock said, the work is banked.</p>';
+      el.className = "today cleared";
+      el.innerHTML = '<div class="wtitle">Raid Complete</div>' +
+        '<div class="quest-head"><h2>The block is cleared</h2></div>' +
+        '<p class="brief">' + Math.round(loggedKm()) + ' km logged across 12 weeks. ' +
+        'Whatever the clock said on the day, the work is banked.</p>';
       return;
     }
 
     var s = cur.s;
     var f = fam(s);
+    var done = isDone(s.d);
+    el.className = "today" + (done ? " cleared" : "");
     el.style.setProperty("--fam", famColor(f));
-    el.className = "today" + (isDone(s.d) ? " done" : "");
 
     var lead = cur.when === "today"
-      ? (s.kind === "rest" ? "Today — rest" : "Today")
-      : "Next up · in " + daysBetween(t, s.d) + " day" + (daysBetween(t, s.d) === 1 ? "" : "s");
+      ? (s.kind === "rest" ? "Rest day" : "Today")
+      : "Unlocks in " + daysBetween(t, s.d) + " day" + (daysBetween(t, s.d) === 1 ? "" : "s");
 
-    var facts = [];
-    if (s.km) facts.push("<b>" + (s.est ? "≈" : "") + s.km + " km</b> planned");
-    if (s.p) facts.push("<b>" + subMp(s.p) + "</b> /km");
-    facts.push("Week " + s.week + " · " + PLAN.weeks[s.week - 1].phase);
+    var obj = [];
+    if (s.km) obj.push(["Distance", (s.est ? "≈" : "") + s.km + " km"]);
+    if (s.p) obj.push(["Pace", subMp(s.p) + " /km"]);
+    obj.push(["Type", PLAN.kindLabel[s.kind] + " · week " + s.week + ", " + PLAN.weeks[s.week - 1].phase]);
 
     var e = entry(s.d);
+    var title = s.kind === "rest" ? "Rest Day" : (s.kind === "race" ? "Final Objective" : "Daily Quest");
+
     var actions = s.kind === "rest"
-      ? '<p class="num" style="color:var(--muted);font-size:13px">Non-negotiable. Legs rebuild on the days you do nothing.</p>'
-      : '<div class="row" style="display:flex;gap:8px;flex-wrap:wrap">' +
-          '<button class="btn ' + (isDone(s.d) ? "on" : "primary") + '" data-act="toggle" data-d="' + s.d + '">' +
-            (isDone(s.d) ? "✓ Done" : "Mark done") + '</button>' +
-          '<button class="btn ghost" data-act="log" data-d="' + s.d + '">' + (e && e.done ? "Edit log" : "Log it") + '</button>' +
+      ? '<p class="penalty">Non-negotiable. Legs rebuild on the days you do nothing.</p>'
+      : '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button class="btn ' + (done ? "cleared" : "primary") + '" data-act="toggle" data-d="' + s.d + '">' +
+            (done ? "Cleared" : "Clear quest") + '</button>' +
+          '<button class="btn ghost" data-act="log" data-d="' + s.d + '">' + (e && e.done ? "Edit log" : "Log result") + '</button>' +
         '</div>';
 
     el.innerHTML =
-      '<div class="head"><h2>' + s.t + '</h2><span class="date">' + lead + '<br>' + fmtLong(s.d) + '</span></div>' +
-      (s.x ? '<p>' + subMp(s.x) + '</p>' : "") +
-      '<div class="facts">' + facts.join("<span>·</span>") + '</div>' +
-      (e && e.done ? '<div class="logged num">Logged: ' + logLine(e) + '</div>' : "") +
+      '<div class="wtitle">' + title + (done ? ' <span class="sub">complete</span>' : "") + '</div>' +
+      '<div class="quest-head"><h2>' + s.t + '</h2>' +
+        '<span class="when"><b>' + lead + '</b><br>' + fmtLong(s.d) + '</span></div>' +
+      (s.x ? '<p class="brief">' + subMp(s.x) + '</p>' : "") +
+      '<ul class="objectives">' + obj.map(function (o) {
+        return '<li><span>' + o[0] + '</span><b>' + o[1] + '</b></li>';
+      }).join("") + '</ul>' +
+      (e && e.done ? '<p class="penalty">Logged: ' + logLine(e) + '</p>' : "") +
       actions;
   }
 
@@ -305,6 +323,8 @@
 
   function renderWeek() {
     var sel = state.week || weekOf(today());
+    var subEl = document.getElementById("week-sub");
+    if (subEl) subEl.textContent = "Week " + sel + " of 12";
     var w = PLAN.weeks[sel - 1];
     var t = today();
     var p = weekDone(w);
@@ -342,9 +362,10 @@
           (e && e.done ? '<div class="logged">' + logLine(e) + '</div>' : "") +
         '</div>' +
         (rest
-          ? '<button class="tick" disabled aria-hidden="true">–</button>'
+          ? '<button class="tick" disabled aria-hidden="true"><span>–</span></button>'
           : '<button class="tick" data-act="toggle" data-d="' + s.d + '" aria-pressed="' + done + '" ' +
-            'aria-label="' + (done ? "Undo" : "Mark done") + ': ' + escapeHtml(s.t) + ' on ' + fmtDate(s.d) + '">✓</button>') +
+            'aria-label="' + (done ? "Undo" : "Clear") + ': ' + escapeHtml(s.t) + ' on ' + fmtDate(s.d) + '">' +
+            '<span>' + (done ? "✓" : "◇") + '</span></button>') +
       '</div>';
     }).join("");
   }
@@ -642,14 +663,10 @@
   }
 
   document.addEventListener("click", function (ev) {
-    var t = ev.target.closest("[data-act], [data-week], #tabs button, #theme-btn, #jump-btn");
+    var t = ev.target.closest("[data-act], [data-week], #tabs button, #jump-btn");
 
     if (!t) return;
 
-    if (t.id === "theme-btn") {
-      state.theme = state.theme === "auto" ? "dark" : state.theme === "dark" ? "light" : "auto";
-      save(); applyTheme(); return;
-    }
     if (t.id === "jump-btn") {
       state.week = weekOf(today()); save(); renderAll();
       document.getElementById("weekpanel").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -666,7 +683,6 @@
   });
 
   document.addEventListener("DOMContentLoaded", function () {
-    applyTheme();
     renderAll();
 
     buildRpe();

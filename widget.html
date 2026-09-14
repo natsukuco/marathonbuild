@@ -3,79 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Marathon Widget</title>
-<meta name="theme-color" content="#101A1C">
+<title>System Widget</title>
+<meta name="theme-color" content="#05080F">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
   :root {
-    --ground: #101A1C; --surface: #172528; --line: #2A3D41;
-    --ink: #E8EFEC; --ink-2: #BCCBC8; --muted: #8CA3A2;
-    --aerobic: #2FA08F; --quality: #E8663A; --strength: #5B8FD6; --rest: #6E8184;
-    --track: #24383C;
-    --f-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+    --void: #05080F; --panel: #0B1220; --edge: rgba(76,194,255,.30); --edge-soft: rgba(76,194,255,.14);
+    --mana: #4CC2FF; --mana-dim: #199BE0; --gold: #E0A23C; --jade: #35BFA8;
+    --chalk: #DCE9F7; --ash: #8299B4; --steel: #46597A; --track: #16243A;
+    --f-display: "Chakra Petch", "Arial Narrow", system-ui, sans-serif;
     --f-body: "IBM Plex Sans", system-ui, sans-serif;
     --f-data: "IBM Plex Mono", ui-monospace, monospace;
-  }
-  :root[data-theme="light"] {
-    --ground: #F3F6F5; --surface: #FFFFFF; --line: #D3DCDA;
-    --ink: #0F1A1C; --ink-2: #33474A; --muted: #5A6E6D;
-    --aerobic: #00897A; --quality: #CE4E24; --strength: #2F63BC; --rest: #8695A1;
-    --track: #DCE4E2;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body {
-    margin: 0; background: var(--ground); color: var(--ink);
-    font-family: var(--f-body); -webkit-text-size-adjust: 100%;
-    display: grid;
+    margin: 0; background: var(--void); color: var(--chalk);
+    font-family: var(--f-body); -webkit-text-size-adjust: 100%; display: grid;
   }
   a.card {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 10px;
-    text-decoration: none; color: inherit;
-    padding: 13px 15px;
-    min-height: 100%;
-    border-left: 4px solid var(--fam, var(--quality));
-    background: var(--surface);
+    position: relative; display: flex; flex-direction: column; justify-content: center; gap: 9px;
+    text-decoration: none; color: inherit; padding: 13px 15px; min-height: 100%;
+    border: 1px solid var(--edge);
+    background:
+      linear-gradient(180deg, rgba(76,194,255,.07), rgba(11,18,32,.94) 45%),
+      repeating-linear-gradient(0deg, rgba(76,194,255,.05) 0 1px, transparent 1px 30px),
+      var(--panel);
+    box-shadow: inset 0 1px 0 rgba(76,194,255,.14);
   }
-  .top { display: flex; align-items: center; gap: 14px; }
-  .days { display: flex; align-items: baseline; gap: 6px; flex: 0 0 auto; }
-  .days b {
-    font-family: var(--f-display); font-weight: 700; font-size: 52px; line-height: .8;
-    color: var(--quality); font-variant-numeric: tabular-nums;
+  a.card::before, a.card::after { content: ""; position: absolute; width: 11px; height: 11px; }
+  a.card::before { top: -1px; left: -1px; border-top: 2px solid var(--mana); border-left: 2px solid var(--mana); }
+  a.card::after { bottom: -1px; right: -1px; border-bottom: 2px solid var(--mana); border-right: 2px solid var(--mana); }
+
+  .wtitle {
+    display: flex; align-items: center; gap: 8px;
+    font-family: var(--f-display); font-size: 9.5px; font-weight: 600;
+    letter-spacing: .22em; text-transform: uppercase; color: var(--mana); white-space: nowrap;
   }
-  .days span {
-    font-family: var(--f-display); font-size: 11px; line-height: 1.1; text-transform: uppercase;
-    letter-spacing: .09em; color: var(--muted); width: 38px;
+  .wtitle::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--edge), transparent); }
+
+  .top { display: flex; align-items: center; gap: 12px; }
+  .rank {
+    flex: 0 0 auto; width: 38px; height: 38px; display: grid; place-items: center;
+    font-family: var(--f-display); font-size: 19px; font-weight: 700; color: var(--mana);
+    border: 1px solid var(--edge); transform: rotate(45deg);
+    background: radial-gradient(circle at 50% 30%, rgba(76,194,255,.22), transparent);
   }
+  .rank b { transform: rotate(-45deg); }
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .lbl {
-    font-family: var(--f-display); font-size: 12px; letter-spacing: .12em;
-    text-transform: uppercase; color: var(--fam, var(--muted)); font-weight: 600;
+    font-family: var(--f-display); font-size: 10.5px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--gold); font-weight: 600;
   }
-  .sess {
-    font-size: 17px; font-weight: 600; line-height: 1.15;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  .sess { font-size: 16px; font-weight: 600; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { font-family: var(--f-data); font-size: 10.5px; color: var(--ash); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .days { flex: 0 0 auto; text-align: right; }
+  .days b {
+    display: block; font-family: var(--f-display); font-size: 30px; font-weight: 700;
+    line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums;
   }
-  .meta {
-    font-family: var(--f-data); font-size: 11px; color: var(--muted);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px;
-  }
-  .bar { height: 3px; background: var(--track); border-radius: 2px; overflow: hidden; }
-  .bar i { display: block; height: 100%; background: var(--quality); }
+  .days span { font-family: var(--f-display); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--steel); }
+
+  .bar { height: 4px; background: var(--track); border: 1px solid var(--edge-soft); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--mana-dim), var(--mana)); }
   .foot {
     display: flex; justify-content: space-between; gap: 10px;
-    font-family: var(--f-data); font-size: 10.5px; color: var(--muted); margin-top: -6px;
+    font-family: var(--f-data); font-size: 10px; color: var(--steel);
   }
+  .foot b { color: var(--ash); font-weight: 400; }
+
   @media (max-width: 320px) {
-    .days b { font-size: 40px; }
-    .days span { width: 34px; font-size: 10px; }
-    .sess { font-size: 15px; }
+    .days b { font-size: 24px; }
+    .sess { font-size: 14px; }
+    .rank { width: 32px; height: 32px; font-size: 16px; }
   }
 </style>
 </head>
@@ -88,17 +92,6 @@
   "use strict";
   var log = {};
   try { log = (JSON.parse(localStorage.getItem("marathon430.v1") || "{}").log) || {}; } catch (e) {}
-  try {
-    var th = JSON.parse(localStorage.getItem("marathon430.v1") || "{}").theme;
-    if (th && th !== "auto") document.documentElement.setAttribute("data-theme", th);
-    else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
-      document.documentElement.setAttribute("data-theme", "light");
-    }
-  } catch (e) {}
-
-  var q = new URLSearchParams(location.search);
-  if (q.get("theme")) document.documentElement.setAttribute("data-theme", q.get("theme"));
-
   function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
   function parse(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
   var t = iso(new Date());
@@ -118,17 +111,14 @@
     }
   }
 
-  var famColor = { aerobic: "var(--aerobic)", quality: "var(--quality)", strength: "var(--strength)", rest: "var(--rest)" };
   var card = document.getElementById("card");
 
   if (!cur) {
-    card.innerHTML = '<div class="top"><div class="days"><b>0</b><span>days to go</span></div>' +
-      '<div class="info"><div class="lbl">Block complete</div><div class="sess">Race run</div></div></div>';
+    card.innerHTML = '<div class="wtitle">Raid complete</div>' +
+      '<div class="top"><div class="info"><div class="lbl">Cleared</div>' +
+      '<div class="sess">The block is finished</div></div></div>';
     return;
   }
-
-  var f = PLAN.family[cur.kind];
-  card.style.setProperty("--fam", famColor[f]);
 
   var done = runs.filter(function (s) { return log[s.d] && log[s.d].done; }).length;
   var totalDays = Math.round((parse(PLAN.meta.raceDate) - parse(PLAN.meta.startDate)) / 86400000);
@@ -141,19 +131,30 @@
   if (cur.p) meta.push(cur.p + "/km");
   meta.push("Wk " + cur.week + "/12");
 
+  // level and rank mirror the app's own progression
+  var xpBonus = { long: 15, quality: 10, mp: 12, gym: 8, mobility: 5, easy: 4, race: 200 };
+  var xp = runs.reduce(function (a, s) {
+    var e = log[s.d];
+    return e && e.done ? a + 10 + Math.round((e.km || 0) * 2) + (xpBonus[s.kind] || 0) : a;
+  }, 0);
+  var level = Math.floor(xp / 100) + 1;
+  var rank = level >= 26 ? "S" : level >= 20 ? "A" : level >= 15 ? "B" : level >= 10 ? "C" : level >= 5 ? "D" : "E";
+
   card.innerHTML =
+    '<div class="wtitle">' + (cur.kind === "rest" ? "Rest day" : "Daily quest") + '</div>' +
     '<div class="top">' +
-      '<div class="days"><b>' + (left > 0 ? left : 0) + '</b><span>' +
-        (left === 1 ? "day to go" : left > 0 ? "days to go" : "race day") + '</span></div>' +
+      '<div class="rank"><b>' + rank + '</b></div>' +
       '<div class="info">' +
-        '<div class="lbl">' + lead + (isDone ? " · done ✓" : "") + '</div>' +
+        '<div class="lbl">' + lead + (isDone ? " · cleared" : "") + '</div>' +
         '<div class="sess">' + cur.t + '</div>' +
         '<div class="meta">' + meta.join("  ·  ") + '</div>' +
       '</div>' +
+      '<div class="days"><b>' + (left > 0 ? left : 0) + '</b><span>' +
+        (left === 1 ? "day left" : left > 0 ? "days left" : "race day") + '</span></div>' +
     '</div>' +
     '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
-    '<div class="foot"><span>' + PLAN.weeks[cur.week - 1].phase + ' · target ' + PLAN.meta.goalTime + '</span>' +
-    '<span>' + done + '/' + runs.length + ' sessions</span></div>';
+    '<div class="foot"><span>Lv <b>' + level + '</b> · ' + PLAN.weeks[cur.week - 1].phase + '</span>' +
+    '<span><b>' + done + '</b>/' + runs.length + ' cleared</span></div>';
 })();
 </script>
 </body>

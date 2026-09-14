@@ -1,12 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Marathon 4:30 target">
-  <rect width="512" height="512" rx="96" fill="#101A1C"/>
-  <circle cx="256" cy="256" r="164" fill="none" stroke="#24383C" stroke-width="26"/>
-  <circle cx="256" cy="256" r="164" fill="none" stroke="#E8663A" stroke-width="26" stroke-linecap="round"
-          stroke-dasharray="773 258" transform="rotate(-90 256 256)"/>
-  <text x="256" y="238" text-anchor="middle" font-family="'Barlow Condensed','Arial Narrow',sans-serif"
-        font-size="132" font-weight="700" fill="#E8EFEC" letter-spacing="2">4:30</text>
-  <text x="256" y="300" text-anchor="middle" font-family="'IBM Plex Mono',monospace"
-        font-size="46" font-weight="500" fill="#2FA08F" letter-spacing="3">42.2</text>
-  <text x="256" y="356" text-anchor="middle" font-family="'IBM Plex Mono',monospace"
-        font-size="34" fill="#8CA3A2" letter-spacing="6">6:24/KM</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Sub-4:30 System">
+  <rect width="512" height="512" fill="#05080F"/>
+  <path d="M40 40 H150 M40 40 V150" stroke="#4CC2FF" stroke-width="10" fill="none"/>
+  <path d="M472 472 H362 M472 472 V362" stroke="#4CC2FF" stroke-width="10" fill="none"/>
+  <rect x="40" y="40" width="432" height="432" fill="none" stroke="#4CC2FF" stroke-width="2" opacity="0.45"/>
+  <text x="256" y="212" text-anchor="middle" font-family="'Chakra Petch','Arial Narrow',sans-serif"
+        font-size="58" font-weight="700" fill="#8299B4" letter-spacing="10">STATUS</text>
+  <text x="256" y="322" text-anchor="middle" font-family="'Chakra Petch','Arial Narrow',sans-serif"
+        font-size="120" font-weight="700" fill="#4CC2FF" letter-spacing="2">4:30</text>
+  <rect x="120" y="360" width="272" height="10" fill="#16243A"/>
+  <rect x="120" y="360" width="190" height="10" fill="#E0A23C"/>
+  <text x="256" y="424" text-anchor="middle" font-family="'IBM Plex Mono',monospace"
+        font-size="30" fill="#8299B4" letter-spacing="6">42.195 KM</text>
 </svg>

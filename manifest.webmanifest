@@ -1,18 +1,32 @@
 {
-  "name": "Sub-4:30 Console",
+  "name": "Sub-4:30 System",
   "short_name": "4:30",
-  "description": "12-week marathon build to 4:30:00 — race Sunday 6 December 2026.",
+  "description": "Hunter's status interface for a 12-week marathon build to 4:30:00 \u2014 race Sunday 6 December 2026.",
   "start_url": "index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#101A1C",
-  "theme_color": "#101A1C",
+  "background_color": "#05080F",
+  "theme_color": "#05080F",
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Widget view", "short_name": "Widget", "url": "widget.html" }
+    {
+      "name": "Widget view",
+      "short_name": "Widget",
+      "url": "widget.html"
+    }
   ]
 }

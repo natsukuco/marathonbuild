@@ -3,73 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sub-4:30 Console</title>
-<meta name="description" content="12-week marathon build to 4:30:00 — race Sunday 6 December 2026.">
-<meta name="theme-color" content="#101A1C">
+<title>Sub-4:30 System</title>
+<meta name="description" content="Hunter's status interface for a 12-week marathon build to 4:30:00 — race Sunday 6 December 2026.">
+<meta name="theme-color" content="#05080F">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <main class="wrap">
 
-  <header class="strip" id="strip"></header>
+  <section class="strip" id="strip"></section>
 
   <section class="today" id="today"></section>
 
   <section class="panel" id="weekpanel">
+    <div class="wtitle">Quest Log <span class="sub" id="week-sub"></span></div>
     <div class="weekhead" id="weekhead"></div>
     <div class="rail" id="rail" role="tablist" aria-label="Training weeks"></div>
     <p class="weeknote" id="weeknote"></p>
     <div class="days" id="days"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn sm ghost" id="jump-btn">Jump to this week</button>
+      <button class="btn sm ghost" id="jump-btn">Current week</button>
     </div>
   </section>
 
+  <section class="panel" id="stats">
+    <div class="wtitle">Attributes</div>
+    <div id="stats-body"></div>
+  </section>
+
+  <section class="panel" id="achievements">
+    <div class="wtitle">Achievements <span class="sub" id="ach-count"></span></div>
+    <div id="ach-body"></div>
+  </section>
+
   <section class="panel">
+    <div class="wtitle">Raid Volume</div>
     <header>
-      <h2>Weekly volume</h2>
+      <h2>Weekly distance</h2>
       <div class="legend">
         <span><i style="background:var(--track)"></i>Planned</span>
-        <span><i style="background:var(--done)"></i>Logged</span>
+        <span><i style="background:var(--mana-dim)"></i>Logged</span>
       </div>
     </header>
     <div id="chart"></div>
-    <p style="margin:0;font-size:13px;color:var(--muted)">
+    <p style="margin:0;font-size:12.5px;color:var(--ash)">
       Volume peaks at 71&nbsp;km in week 7; the longest run is 32&nbsp;km in week 9, three weeks out.
       Weeks 6 and 11 are deliberate cutbacks — do not make them up. Tap a bar to open that week.
     </p>
   </section>
 
   <section class="panel" id="perf">
-    <header>
-      <h2>Performance</h2>
-      <span class="eyebrow">from what you log</span>
-    </header>
+    <div class="wtitle">Analysis</div>
     <div id="perf-body"></div>
   </section>
 
   <section class="panel" id="target">
-    <header>
-      <h2>Race target</h2>
-      <span class="eyebrow" id="target-eyebrow"></span>
-    </header>
+    <div class="wtitle">Final Objective <span class="sub" id="target-eyebrow"></span></div>
     <div id="target-body"></div>
   </section>
 
   <section class="panel">
+    <div class="wtitle">Archive</div>
     <header>
       <h2>Reference</h2>
       <div class="tabs" id="tabs" role="tablist" aria-label="Reference sections">
         <button data-tab="zones" aria-selected="true">Paces</button>
-        <button data-tab="splits" aria-selected="false">Race splits</button>
+        <button data-tab="splits" aria-selected="false">Splits</button>
         <button data-tab="gym" aria-selected="false">Gym</button>
-        <button data-tab="shape" aria-selected="false">Week shape</button>
+        <button data-tab="shape" aria-selected="false">Week</button>
         <button data-tab="rules" aria-selected="false">Rules</button>
       </div>
     </header>
@@ -78,29 +85,37 @@
 
   <footer>
     <p style="margin:0 0 8px">
-      Everything you tick is stored on this device only — no account, no server. Works offline once opened.
-      <button class="btn sm" id="import-btn" style="margin-left:4px">Import sessions</button>
-      <button class="btn sm ghost" id="data-btn">Back up log</button>
+      Everything you clear is stored on this device only — no account, no server. Works offline once opened.
+      <button class="btn sm" id="import-btn" style="margin-left:4px">Log sessions</button>
+      <button class="btn sm ghost" id="data-btn">Back up</button>
     </p>
     <div id="data-io" hidden style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px">
       <label for="f-data" style="font-size:12px">Copy this line to back up, or paste one in and restore.</label>
-      <textarea id="f-data" rows="3" style="font-family:var(--f-data);font-size:12px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%"></textarea>
-      <div><button class="btn sm" id="data-import">Restore from text</button></div>
+      <textarea id="f-data" rows="3" style="font-family:var(--f-data);font-size:12px;background:rgba(5,8,15,.8);color:var(--chalk);border:1px solid var(--edge-soft);padding:8px;width:100%"></textarea>
+      <div><button class="btn sm" id="data-import">Restore</button></div>
       <p id="data-msg" style="margin:0;font-size:12px"></p>
     </div>
     <p style="margin:0">
-      Target 4:30:00 · 6:24/km · 42.195&nbsp;km · Singapore
-      · <a href="widget.html">widget view</a>
-      · <button class="btn sm ghost" id="theme-btn" style="padding:2px 8px;font-size:12px">Auto</button>
+      42.195&nbsp;km · 6 December 2026 · Singapore · <a href="widget.html">widget view</a>
     </p>
   </footer>
 </main>
+
+<div class="notify" id="notify" hidden>
+  <div class="notify-card" role="alertdialog" aria-labelledby="notify-title">
+    <h2 id="notify-title">Achievement unlocked</h2>
+    <div class="rule"></div>
+    <div class="notify-list" id="notify-list"></div>
+    <div class="rule"></div>
+    <button class="btn primary" id="notify-ok">Confirm</button>
+  </div>
+</div>
 
 <dialog id="log">
   <form method="dialog" class="sheet">
 
     <header class="sheet-head">
-      <h2>Import sessions</h2>
+      <h2>Log sessions</h2>
       <p>Answer the questions for one session, or upload a file from Strava or Suunto.
          Everything stays on this device.</p>
       <div class="seg" id="log-tabs" role="tablist" aria-label="How to add sessions">
@@ -145,7 +160,7 @@
 
       <div class="row">
         <button type="button" class="btn ghost" id="q-clear">Clear</button>
-        <button type="button" class="btn primary" id="q-save">Save session</button>
+        <button type="button" class="btn primary" id="q-save">Clear session</button>
       </div>
     </div>
 
@@ -176,6 +191,7 @@
 
 <script src="assets/plan.js"></script>
 <script src="assets/app.js"></script>
+<script src="assets/quest.js"></script>
 <script src="assets/perf.js"></script>
 <script src="assets/import.js"></script>
 </body>
