@@ -258,11 +258,11 @@ const CORE = (function () {
   // when: "any" counts both seasons; 2026 ones show only if they were earned.
   const LIST = [
     { id: "b1", when: 2027, rank: "D", xp: 120, name: "Foundation Laid", need: "Clear block 1: run the 5 km test", test: () => isDone(check("t5").d) },
-    { id: "p5", when: 2027, rank: "C", xp: 120, name: "First Ten Minutes", need: "Hit the 5 km checkpoint time", test: () => checkState(check("t5")).hit },
+    { id: "p5", when: 2027, rank: "C", xp: 120, name: "First Rung", need: "Hit the 5 km checkpoint time", test: () => checkState(check("t5")).hit },
     { id: "b2", when: 2027, rank: "C", xp: 140, name: "Ceiling Raised", need: "Clear block 2: run the 10 km test", test: () => isDone(check("t10").d) },
-    { id: "p10", when: 2027, rank: "B", xp: 140, name: "Twenty Off", need: "Hit the 10 km checkpoint time", test: () => checkState(check("t10")).hit },
+    { id: "p10", when: 2027, rank: "B", xp: 140, name: "Halfway Up", need: "Hit the 10 km checkpoint time", test: () => checkState(check("t10")).hit },
     { id: "b3", when: 2027, rank: "B", xp: 180, name: "Line Held", need: "Clear block 3: run the July half marathon", test: () => isDone(check("h1").d) },
-    { id: "ph1", when: 2027, rank: "A", xp: 180, name: "Thirty Off", need: "Hit the July half-marathon time", test: () => checkState(check("h1")).hit },
+    { id: "ph1", when: 2027, rank: "A", xp: 180, name: "Thin Air", need: "Hit the July half-marathon time", test: () => checkState(check("h1")).hit },
     { id: "b4", when: 2027, rank: "A", xp: 200, name: "Built To Last", need: "Clear block 4: finish the 28 km checkpoint", test: () => isDone(check("e28").d) },
     { id: "ph2", when: 2027, rank: "S", xp: 250, name: "Within Reach", need: "Hit the October half-marathon time", test: () => checkState(check("h2")).hit },
     { id: "w4", when: 2027, rank: "D", xp: 100, name: "Four By Four", need: "Finish all four runs, four weeks in a row", test: () => streak() >= 4 },
@@ -273,10 +273,10 @@ const CORE = (function () {
     { id: "y1000", when: 2027, rank: "B", xp: 150, name: "Four Figures", need: "Log 1,000 km in 2027", test: (c) => c.km >= 1000 },
     { id: "y2000", when: 2027, rank: "S", xp: 300, name: "Two Thousand", need: "Log 2,000 km in 2027", test: (c) => c.km >= 2000 },
     { id: "m200", when: 2027, rank: "B", xp: 120, name: "Engine Room", need: "Log 200 km in 28 days", test: (c) => best28(c.now) >= 200 },
-    { id: "l30", when: 2027, rank: "B", xp: 120, name: "Thirty Again", need: "Log a 30 km training run in 2027", test: (c) => longestIn(c.now.filter((r) => r.s.kind !== "race")) >= 30 },
+    { id: "l30", when: 2027, rank: "B", xp: 120, name: "Thirty Club", need: "Log a 30 km training run in 2027", test: (c) => longestIn(c.now.filter((r) => r.s.kind !== "race")) >= 30 },
     { id: "reh27", when: 2027, rank: "A", xp: 160, name: "Full Dress", need: "Finish the 32 km dress rehearsal", test: () => isDone(PLAN.rehearsal) },
     { id: "taper27", when: 2027, rank: "A", xp: 110, name: "Patience", need: "Finish every run in weeks 46 and 47", test: () => weekFull(PLAN.weeks[45]) && weekFull(PLAN.weeks[46]) },
-    { id: "race27", when: 2027, rank: "S", xp: 300, name: "The Second Marathon", need: "Finish on race day 2027", test: () => isDone(META.raceDate) },
+    { id: "race27", when: 2027, rank: "S", xp: 300, name: "Finish Line", need: "Finish on race day 2027", test: () => isDone(META.raceDate) },
     { id: "sub4", when: 2027, rank: "S", xp: 500, name: "Sub-4", need: "Finish in under 4:00:00", test: () => { const e = entry(META.raceDate); return !!(e && e.done && e.time && e.time < 14400); } },
 
     { id: "first", when: "any", rank: "E", xp: 20, name: "First Steps", need: "Finish your first session", test: (c) => c.done.length >= 1 },
