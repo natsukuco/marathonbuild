@@ -1,267 +1,88 @@
-/* The progression layer: XP, rank, derived stats and achievements.
-   Every number here is computed from sessions actually logged — nothing is
-   awarded for opening the app. */
+/* Attributes, achievements and the unlock notification. The rules for XP, rank and
+   what earns an achievement are in core.js. */
 
 (function () {
   "use strict";
 
-  var MB;
-  var XP_PER_LEVEL = 100;
-  var RANKS = [
-    { min: 26, r: "S" }, { min: 20, r: "A" }, { min: 15, r: "B" },
-    { min: 10, r: "C" }, { min: 5, r: "D" }, { min: 1, r: "E" }
-  ];
+  const C = CORE, A = APP, $ = A.$;
+  const pct = (v, max) => Math.max(0, Math.min(100, Math.round((v / max) * 100)));
+  let showAll = false;
 
-  /* ---------- xp ---------- */
+  /* ---------- attributes ---------- */
 
-  var BONUS = { long: 15, quality: 10, mp: 12, gym: 8, mobility: 5, easy: 4, race: 200 };
+  function attributes() {
+    const t = C.today(), now = C.doneList(C.current), all = C.doneList(C.past).concat(now);
+    const since = (days) => all.filter((r) => { const g = C.daysBetween(r.s.d, t); return g >= 0 && g < days; });
+    const longest = since(56).reduce((a, r) => Math.max(a, r.e.km || 0), 0);
+    const month = since(28).reduce((a, r) => a + (r.e.km || 0), 0);
 
-  function sessionXp(s, e) {
-    return 10 + Math.round((e.km || 0) * 2) + (BONUS[s.kind] || 0);
-  }
+    const from = C.startLevel(), goal = FIT.level(FIT.FULL, C.goal());
+    const last = C.results().pop(), lv = last ? FIT.level(last.km, last.time) : 0;
 
-  function cleared() {
-    var log = MB.log();
-    return MB.sessions
-      .filter(function (s) { return log[s.d] && log[s.d].done; })
-      .map(function (s) { return { s: s, e: log[s.d] }; });
-  }
-
-  function totals() {
-    var done = cleared();
-    var xp = done.reduce(function (a, r) { return a + sessionXp(r.s, r.e); }, 0);
-    xp += achievements().filter(function (a) { return a.got; })
-      .reduce(function (a, b) { return a + b.xp; }, 0);
-    var level = Math.floor(xp / XP_PER_LEVEL) + 1;
-    var rank = "E";
-    for (var i = 0; i < RANKS.length; i++) {
-      if (level >= RANKS[i].min) { rank = RANKS[i].r; break; }
-    }
-    return {
-      xp: xp,
-      level: level,
-      rank: rank,
-      into: xp % XP_PER_LEVEL,
-      need: XP_PER_LEVEL,
-      done: done.length,
-      km: done.reduce(function (a, r) { return a + (r.e.km || 0); }, 0)
-    };
-  }
-
-  /* ---------- stats ---------- */
-
-  function pct(v, max) { return Math.max(0, Math.min(100, Math.round((v / max) * 100))); }
-
-  function stats() {
-    var done = cleared();
-    var log = MB.log();
-    var t = MB.today();
-
-    var longest = done.reduce(function (a, r) { return Math.max(a, r.e.km || 0); }, 0);
-
-    var since = new Date();
-    since.setDate(since.getDate() - 27);
-    var sinceIso = since.getFullYear() + "-" + String(since.getMonth() + 1).padStart(2, "0") +
-                   "-" + String(since.getDate()).padStart(2, "0");
-    var month = done.reduce(function (a, r) {
-      return a + (r.s.d >= sinceIso && r.s.d <= t ? (r.e.km || 0) : 0);
-    }, 0);
-
-    // Speed reads the marathon-pace blocks: at or under target is full marks.
-    var mp = done.filter(function (r) { return r.e.mp > 0; });
-    var bestMp = mp.length ? Math.min.apply(null, mp.map(function (r) { return r.e.mp; })) : 0;
-    var speed = bestMp ? pct(Math.max(0, 60 - (bestMp - MB.mp())), 60) : 0;
-
-    var gymTotal = MB.all.filter(function (s) { return s.kind === "gym" || s.kind === "mobility"; }).length;
-    var gymDone = done.filter(function (r) { return r.s.kind === "gym" || r.s.kind === "mobility"; }).length;
-
-    var due = MB.sessions.filter(function (s) { return s.d <= t; });
-    var hit = due.filter(function (s) { return log[s.d] && log[s.d].done; });
-
-    // Recovery is the plan's real test: are easy days actually run easy?
-    var easy = done.filter(function (r) {
-      return (r.s.kind === "easy" || r.s.kind === "long") && !MB.hasMp(r.s) &&
-             r.e.km > 0 && r.e.time > 0 && MB.plannedPace(r.s);
-    });
-    var inBand = easy.filter(function (r) {
-      return (r.e.time / r.e.km) - MB.plannedPace(r.s) > -20;
-    });
+    const due = C.current.filter((s) => s.d <= t), ran = due.filter(C.isRun), gym = due.filter(C.isGym);
+    const hit = (list) => list.filter((s) => C.isDone(s.d)).length;
+    const easy = now.filter((r) => C.isPlain(r.s) && r.e.km > 0 && r.e.time > 0), kept = easy.filter(C.kept).length;
+    const start = "starts " + A.fmtDate(PLAN.meta.startDate);
 
     return [
-      { name: "Endurance", val: pct(longest, 32), raw: longest ? longest.toFixed(1) + " km longest" : "no long run logged" },
-      { name: "Stamina",   val: pct(month, 250),  raw: month ? Math.round(month) + " km in 28 days" : "no volume yet" },
-      { name: "Speed",     val: speed,            raw: bestMp ? "best MP block " + MB.fmtPace(bestMp) + "/km" : "no MP block logged" },
-      { name: "Strength",  val: pct(gymDone, gymTotal), raw: gymDone + " of " + gymTotal + " gym sessions" },
-      { name: "Discipline", val: due.length ? pct(hit.length, due.length) : 0,
-        raw: due.length ? hit.length + " of " + due.length + " sessions cleared" : "block starts 16 Sep" },
-      { name: "Recovery",  val: easy.length ? pct(inBand.length, easy.length) : 0,
-        raw: easy.length ? inBand.length + " of " + easy.length + " easy runs kept easy" : "no easy runs logged" }
+      ["Endurance", pct(longest, 32), longest ? A.kmText(longest) + " longest in 8 weeks" : "no runs in 8 weeks"],
+      ["Stamina", pct(month, 225), month ? Math.round(month) + " km in 28 days" : "no runs in 28 days"],
+      ["Speed", !lv ? 0 : lv >= goal ? 100 : pct(lv - from, goal - from), lv ? C.fmtHm(C.worth(last)) + " shape, 100 is " + C.fmtHm(C.goal()) : "no result yet"],
+      ["Strength", gym.length ? pct(hit(gym), gym.length) : 0, gym.length ? hit(gym) + " of " + gym.length + " gym sessions" : start],
+      ["Discipline", ran.length ? pct(hit(ran), ran.length) : 0, ran.length ? hit(ran) + " of " + ran.length + " runs" : start],
+      ["Recovery", easy.length ? pct(kept, easy.length) : 0, easy.length ? kept + " of " + easy.length + " easy runs kept easy" : "no easy runs timed"]
     ];
+  }
+
+  function renderStats() {
+    $("stats-body").innerHTML = '<div class="stats">' + attributes().map((s) =>
+      '<div class="stat' + (s[1] ? "" : " zero") + '"><span class="name">' + s[0] + '</span><span class="bar' + (s[1] >= 100 ? " max" : "") +
+      '"><i style="width:' + s[1] + '%"></i></span><span class="val">' + s[1] + '</span><span class="raw">' + s[2] + '</span></div>').join("") + '</div>';
   }
 
   /* ---------- achievements ---------- */
 
-  function longestRun(done) { return done.reduce(function (a, r) { return Math.max(a, r.e.km || 0); }, 0); }
-
-  function weekFull(w, log) {
-    var due = w.s.filter(function (s) { return s.kind !== "rest"; });
-    return due.length > 0 && due.every(function (s) { return log[s.d] && log[s.d].done; });
-  }
-
-  function weekKm(w, log) {
-    return w.s.reduce(function (a, s) { return a + (log[s.d] && log[s.d].done && log[s.d].km ? log[s.d].km : 0); }, 0);
-  }
-
-  var LIST = [
-    { id: "first",   rank: "E", xp: 20,  name: "First Steps",       need: "Clear your first session",
-      test: function (c) { return c.done.length >= 1; } },
-    { id: "ten",     rank: "E", xp: 25,  name: "Double Digits",     need: "Log a run of 10 km or more",
-      test: function (c) { return longestRun(c.done) >= 10; } },
-    { id: "week1",   rank: "E", xp: 40,  name: "Clean Sweep",       need: "Clear every session in one week",
-      test: function (c) { return PLAN.weeks.some(function (w) { return weekFull(w, c.log); }); } },
-    { id: "gym5",    rank: "D", xp: 35,  name: "Iron Discipline",   need: "Clear 5 gym sessions",
-      test: function (c) { return c.done.filter(function (r) { return r.s.kind === "gym"; }).length >= 5; } },
-    { id: "half",    rank: "D", xp: 50,  name: "Halfway Mark",      need: "Log a run of 21.1 km or more",
-      test: function (c) { return longestRun(c.done) >= 21.1; } },
-    { id: "ten_s",   rank: "D", xp: 40,  name: "Ten Down",          need: "Clear 10 sessions",
-      test: function (c) { return c.done.length >= 10; } },
-    { id: "band3",   rank: "C", xp: 60,  name: "Pace Keeper",       need: "Keep 3 easy runs within 20 s/km of plan",
-      test: function (c) {
-        return c.done.filter(function (r) {
-          return (r.s.kind === "easy" || r.s.kind === "long") && !MB.hasMp(r.s) && r.e.km > 0 && r.e.time > 0 &&
-            MB.plannedPace(r.s) && (r.e.time / r.e.km) - MB.plannedPace(r.s) > -20;
-        }).length >= 3;
-      } },
-    { id: "heavy",   rank: "C", xp: 70,  name: "Heavy Week",        need: "Log 60 km in a single week",
-      test: function (c) { return PLAN.weeks.some(function (w) { return weekKm(w, c.log) >= 60; }); } },
-    { id: "mp_hit",  rank: "C", xp: 65,  name: "On The Number",     need: "Hit an MP block at or under target pace",
-      test: function (c) { return c.done.some(function (r) { return r.e.mp > 0 && r.e.mp <= MB.mp(); }); } },
-    { id: "s25",     rank: "C", xp: 60,  name: "Quarter Century",   need: "Clear 25 sessions",
-      test: function (c) { return c.done.length >= 25; } },
-    { id: "thirty",  rank: "B", xp: 90,  name: "Thirty",            need: "Complete the 30 km long run",
-      test: function (c) { return c.log["2026-10-31"] && c.log["2026-10-31"].done; } },
-    { id: "peak71",  rank: "B", xp: 90,  name: "Peak Week",         need: "Log 70 km in week 7",
-      test: function (c) { return weekKm(PLAN.weeks[6], c.log) >= 70; } },
-    { id: "s50",     rank: "B", xp: 85,  name: "Fifty Cleared",     need: "Clear 50 sessions",
-      test: function (c) { return c.done.length >= 50; } },
-    { id: "reh",     rank: "A", xp: 140, name: "Dress Rehearsal",   need: "Complete the 32 km peak long run",
-      test: function (c) { return c.log["2026-11-14"] && c.log["2026-11-14"].done; } },
-    { id: "km500",   rank: "A", xp: 130, name: "Five Hundred",      need: "Log 500 km across the block",
-      test: function (c) { return c.done.reduce(function (a, r) { return a + (r.e.km || 0); }, 0) >= 500; } },
-    { id: "taper",   rank: "A", xp: 110, name: "Held The Taper",    need: "Clear every session in weeks 11 and 12",
-      test: function (c) { return weekFull(PLAN.weeks[10], c.log) && weekFull(PLAN.weeks[11], c.log); } },
-    { id: "race",    rank: "S", xp: 300, name: "Marathon",          need: "Finish on 6 December",
-      test: function (c) { return c.log["2026-12-06"] && c.log["2026-12-06"].done; } }
-  ];
-
-  var cache = null, cacheKey = "";
-
-  function achievements() {
-    var log = MB.log();
-    var key = JSON.stringify(Object.keys(log).sort()) + "|" + MB.goal();
-    if (cache && key === cacheKey) return cache;
-
-    var ctx = { log: log, done: cleared() };
-    cache = LIST.map(function (a) {
-      var got = false;
-      try { got = !!a.test(ctx); } catch (e) { got = false; }
-      return { id: a.id, rank: a.rank, xp: a.xp, name: a.name, need: a.need, got: got };
-    });
-    cacheKey = key;
-    return cache;
-  }
-
-  /* ---------- rendering ---------- */
-
-  function renderStatus() {
-    var t = totals();
-    var el = document.getElementById("status-extra");
-    if (!el) return;
-    el.innerHTML =
-      '<div class="meter">' +
-        '<div class="bar"><i style="width:' + Math.round((t.into / t.need) * 100) + '%"></i></div>' +
-        '<div class="legend-row">' +
-          '<span>XP <b>' + t.xp + '</b> · next level in <b>' + (t.need - t.into) + '</b></span>' +
-          '<span><b>' + t.done + '</b> cleared · <b>' + Math.round(t.km) + '</b> km</span>' +
-        '</div>' +
-      '</div>';
-
-    var badge = document.getElementById("rank-badge");
-    if (badge) {
-      badge.className = "rank" + (t.rank === "S" || t.rank === "A" ? " gold" : "");
-      badge.innerHTML = "<b>" + t.rank + "</b>";
-    }
-    var lv = document.getElementById("level-line");
-    if (lv) lv.innerHTML = 'Level <i>' + t.level + '</i>';
-  }
-
-  function renderStats() {
-    document.getElementById("stats-body").innerHTML =
-      '<div class="stats">' + stats().map(function (s) {
-        return '<div class="stat' + (s.val === 0 ? " zero" : "") + '">' +
-          '<span class="name">' + s.name + '</span>' +
-          '<span class="bar' + (s.val >= 100 ? " max" : "") + '"><i style="width:' + Math.max(s.val, 2) + '%"></i></span>' +
-          '<span class="val">' + s.val + '</span>' +
-        '</div>';
-      }).join("") + '</div>' +
-      '<p class="perf-note">' + stats().map(function (s) { return s.name + ": " + s.raw; }).join(" · ") + '</p>';
-  }
+  const card = (a) => '<div class="ach' + (a.got ? " got" : "") + '"><span class="rank-chip">' + a.rank + '</span><b>' + a.name + '</b><span>' + a.need +
+    '</span><span class="xp">' + (a.got ? "+" : "") + a.xp + " XP</span></div>";
 
   function renderAch() {
-    var list = achievements();
-    var got = list.filter(function (a) { return a.got; }).length;
-    document.getElementById("ach-count").textContent = got + " / " + list.length;
-    document.getElementById("ach-body").innerHTML =
-      '<div class="ach-grid">' + list.map(function (a) {
-        return '<div class="ach' + (a.got ? " got" : "") + '">' +
-          '<span class="rank-chip">' + a.rank + '</span>' +
-          '<b>' + (a.got ? a.name : "? ? ?") + '</b>' +
-          '<span>' + a.need + '</span>' +
-          '<span class="xp">' + (a.got ? "+" + a.xp + " XP" : "locked") + '</span>' +
-        '</div>';
-      }).join("") + '</div>' +
-      '<p class="ach-note">Unlocked by logged work only. Names reveal themselves when the condition is met.</p>';
+    const list = C.achievements(), got = list.filter((a) => a.got), open = list.filter((a) => !a.got);
+    const next = open.slice().sort((a, b) => "EDCBAS".indexOf(a.rank) - "EDCBAS".indexOf(b.rank)).slice(0, 4);
+    $("ach-count").textContent = got.length + " of " + list.length;
+    $("ach-body").innerHTML = (showAll
+      ? (got.length ? '<h3>Earned</h3><div class="ach-grid">' + got.map(card).join("") + '</div>' : "") +
+        (open.length ? '<h3>Still locked</h3><div class="ach-grid">' + open.map(card).join("") + '</div>' : "")
+      : (next.length ? '<h3>Next up</h3><div class="ach-grid">' + next.map(card).join("") + '</div>' : "")) +
+      '<div class="actions"><button type="button" class="btn sm ghost" id="ach-all" aria-expanded="' + showAll + '">' +
+      (showAll ? "Show fewer" : "Show all " + list.length) + '</button></div>';
   }
 
   /* ---------- the notification ---------- */
 
-  function checkNew() {
-    var seen = MB.seen();
-    var fresh = achievements().filter(function (a) { return a.got && seen.indexOf(a.id) < 0; });
-    if (!fresh.length) return;
-
-    document.getElementById("notify-list").innerHTML = fresh.map(function (a) {
-      return '<div class="notify-item"><b>' + a.name + '</b>' +
-        '<span>' + a.need + '</span>' +
-        '<span class="xp">Rank ' + a.rank + ' · +' + a.xp + ' XP</span></div>';
-    }).join('<div class="rule"></div>');
-    document.getElementById("notify-title").textContent =
-      fresh.length > 1 ? "Achievements unlocked" : "Achievement unlocked";
-    document.getElementById("notify").hidden = false;
+  function announce() {
+    const seen = C.state.seenAch, fresh = C.achievements().filter((a) => a.got && seen.indexOf(a.id) < 0);
+    const box = $("notify");
+    if (!fresh.length || A.dialog().open || box.open) return;      // waits until the log form is closed
+    const shown = fresh.sort((a, b) => b.xp - a.xp).slice(0, 5);
+    $("notify-title").textContent = fresh.length > 1 ? "Achievements unlocked" : "Achievement unlocked";
+    $("notify-list").innerHTML = shown.map((a) => '<div class="notify-item"><b>' + a.name + '</b><span>' + a.need + '</span><span class="xp">Rank ' +
+      a.rank + " · +" + a.xp + " XP</span></div>").join('<div class="rule"></div>') +
+      (fresh.length > shown.length ? '<p class="perf-note">and ' + (fresh.length - shown.length) + " more in the list below.</p>" : "");
+    box.showModal();
   }
 
-  /* ---------- wiring ---------- */
-
-  document.addEventListener("DOMContentLoaded", function () {
-    MB = window.MB;
-    if (!MB) return;
-
-    document.getElementById("notify-ok").addEventListener("click", function () {
-      MB.markSeen(achievements().filter(function (a) { return a.got; }).map(function (a) { return a.id; }));
-      document.getElementById("notify").hidden = true;
+  A.onStart(() => {
+    $("notify").addEventListener("close", () => {
+      C.state.seenAch = C.achievements().filter((a) => a.got).map((a) => a.id);
+      C.save();
     });
-
-    MB.onRender(function () {
-      cache = null;
-      renderStatus();
-      renderStats();
-      renderAch();
-      checkNew();
+    $("notify-ok").addEventListener("click", () => $("notify").close());
+    A.dialog().addEventListener("close", announce);
+    $("ach-body").addEventListener("click", (ev) => {
+      if (ev.target.closest("#ach-all")) { showAll = !showAll; renderAch(); }
     });
-
-    renderStatus();
-    renderStats();
-    renderAch();
-    checkNew();
   });
+  A.onRender(renderStats);
+  A.onRender(renderAch);
+  A.onRender(announce);
 })();

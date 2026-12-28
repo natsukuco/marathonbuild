@@ -1,10 +1,11 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sub-4:30 System</title>
-<meta name="description" content="Hunter's status interface for a 12-week marathon build to 4:30:00 — race Sunday 6 December 2026.">
+<title>Sub-4 System</title>
+<meta name="claude:search" content="A 48-week marathon plan for a 4:00:00 finish in Singapore on 5 December 2027, on four runs a week in five training blocks: base, speed, threshold, endurance and marathon. Shows today's session, training paces worked out from race and test results, weekly distance, race splits, gym sessions and achievements. Sessions are logged by hand or read from Strava and Suunto files, and the log stays on the device.">
+<meta name="description" content="A 48-week marathon plan for 4:00:00 on 5 December 2027: four runs a week in five training blocks.">
 <meta name="theme-color" content="#05080F">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -16,181 +17,188 @@
 </head>
 <body>
 <main class="wrap">
+  <h1 class="sr">Sub-4 System</h1>
 
-  <section class="strip" id="strip"></section>
+  <section class="panel" id="strip" aria-label="Status"></section>
 
-  <section class="today" id="today"></section>
+  <section class="today" id="today" aria-label="Today"></section>
 
   <section class="panel" id="weekpanel">
-    <div class="wtitle">Quest Log <span class="sub" id="week-sub"></span></div>
+    <h2 class="wtitle">Quest Log <span class="sub" id="week-sub"></span></h2>
+    <div class="rail" id="rail"></div>
     <div class="weekhead" id="weekhead"></div>
-    <div class="rail" id="rail" role="tablist" aria-label="Training weeks"></div>
     <p class="weeknote" id="weeknote"></p>
     <div class="days" id="days"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn sm ghost" id="jump-btn">Current week</button>
+    <div class="legend">
+      <span class="fam-aerobic"><i></i>Easy</span>
+      <span class="fam-quality"><i></i>Hard</span>
+      <span class="fam-strength"><i></i>Gym</span>
+      <span>Tap a title to log it</span>
     </div>
+    <div class="actions"><button type="button" class="btn sm ghost" id="jump-btn">Back to this week</button></div>
+  </section>
+
+  <section class="panel" id="target">
+    <h2 class="wtitle">Final Objective <span class="sub" id="target-sub"></span></h2>
+    <div id="target-body"></div>
+  </section>
+
+  <section class="panel" id="review" hidden>
+    <h2 class="wtitle">2026 Review</h2>
+    <div id="review-body"></div>
+  </section>
+
+  <section class="panel" id="blocks">
+    <h2 class="wtitle">Training Blocks <span class="sub" id="blocks-sub"></span></h2>
+    <div class="blocks" id="blocks-body"></div>
+  </section>
+
+  <section class="panel">
+    <h2 class="wtitle">Raid Volume</h2>
+    <div class="legend">
+      <span><i class="key-track"></i>Planned km</span>
+      <span><i class="key-done"></i>Done</span>
+      <span>Tap a week</span>
+    </div>
+    <div id="chart"></div>
+    <p class="perf-note" id="chart-now"></p>
   </section>
 
   <section class="panel" id="stats">
-    <div class="wtitle">Attributes</div>
+    <h2 class="wtitle">Attributes</h2>
     <div id="stats-body"></div>
   </section>
 
   <section class="panel" id="achievements">
-    <div class="wtitle">Achievements <span class="sub" id="ach-count"></span></div>
+    <h2 class="wtitle">Achievements <span class="sub" id="ach-count"></span></h2>
     <div id="ach-body"></div>
   </section>
 
-  <section class="panel">
-    <div class="wtitle">Raid Volume</div>
-    <header>
-      <h2>Weekly distance</h2>
-      <div class="legend">
-        <span><i style="background:var(--track)"></i>Planned</span>
-        <span><i style="background:var(--mana-dim)"></i>Logged</span>
-      </div>
-    </header>
-    <div id="chart"></div>
-    <p style="margin:0;font-size:12.5px;color:var(--ash)">
-      Volume peaks at 71&nbsp;km in week 7; the longest run is 32&nbsp;km in week 9, three weeks out.
-      Weeks 6 and 11 are deliberate cutbacks — do not make them up. Tap a bar to open that week.
-    </p>
-  </section>
-
   <section class="panel" id="perf">
-    <div class="wtitle">Analysis</div>
+    <h2 class="wtitle">Analysis</h2>
     <div id="perf-body"></div>
   </section>
 
-  <section class="panel" id="target">
-    <div class="wtitle">Final Objective <span class="sub" id="target-eyebrow"></span></div>
-    <div id="target-body"></div>
-  </section>
-
-  <section class="panel">
-    <div class="wtitle">Archive</div>
-    <header>
-      <h2>Reference</h2>
-      <div class="tabs" id="tabs" role="tablist" aria-label="Reference sections">
-        <button data-tab="zones" aria-selected="true">Paces</button>
-        <button data-tab="splits" aria-selected="false">Splits</button>
-        <button data-tab="gym" aria-selected="false">Gym</button>
-        <button data-tab="shape" aria-selected="false">Week</button>
-        <button data-tab="rules" aria-selected="false">Rules</button>
-      </div>
-    </header>
+  <section class="panel" id="archive">
+    <h2 class="wtitle">Reference</h2>
+    <div class="tabs" id="tabs" role="group" aria-label="Reference sections">
+      <button type="button" data-tab="zones">Paces</button>
+      <button type="button" data-tab="splits">Splits</button>
+      <button type="button" data-tab="gym">Gym</button>
+      <button type="button" data-tab="shape">Week</button>
+      <button type="button" data-tab="rules">Rules</button>
+    </div>
     <div id="ref"></div>
   </section>
 
   <footer>
-    <p style="margin:0 0 8px">
-      Everything you clear is stored on this device only — no account, no server. Works offline once opened.
-      <button class="btn sm" id="import-btn" style="margin-left:4px">Log sessions</button>
-      <button class="btn sm ghost" id="data-btn">Back up</button>
-    </p>
-    <div id="data-io" hidden style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px">
-      <label for="f-data" style="font-size:12px">Copy this line to back up, or paste one in and restore.</label>
-      <textarea id="f-data" rows="3" style="font-family:var(--f-data);font-size:12px;background:rgba(5,8,15,.8);color:var(--chalk);border:1px solid var(--edge-soft);padding:8px;width:100%"></textarea>
-      <div><button class="btn sm" id="data-import">Restore</button></div>
-      <p id="data-msg" style="margin:0;font-size:12px"></p>
+    <div class="actions">
+      <button type="button" class="btn sm" id="import-btn">Log sessions</button>
+      <button type="button" class="btn sm ghost" id="data-btn">Back up</button>
+      <a class="btn sm ghost" href="widget.html">Widget view</a>
     </div>
-    <p style="margin:0">
-      42.195&nbsp;km · 6 December 2026 · Singapore · <a href="widget.html">widget view</a>
-    </p>
+    <div id="data-io" class="io" hidden>
+      <label for="f-data">Your whole log. Copy it to back up, or paste an old one here and restore.</label>
+      <textarea id="f-data" rows="3" spellcheck="false"></textarea>
+      <div class="actions">
+        <button type="button" class="btn sm" id="data-copy">Copy</button>
+        <button type="button" class="btn sm ghost" id="data-import">Restore</button>
+      </div>
+      <p id="data-msg" role="status"></p>
+    </div>
+    <p>Everything you log is stored in this browser on this device only.<span id="offline" hidden> Works offline.</span></p>
   </footer>
 </main>
 
-<div class="notify" id="notify" hidden>
-  <div class="notify-card" role="alertdialog" aria-labelledby="notify-title">
+<dialog id="notify" aria-labelledby="notify-title">
+  <div class="notify-card">
     <h2 id="notify-title">Achievement unlocked</h2>
     <div class="rule"></div>
     <div class="notify-list" id="notify-list"></div>
     <div class="rule"></div>
-    <button class="btn primary" id="notify-ok">Confirm</button>
+    <button type="button" class="btn primary" id="notify-ok">Confirm</button>
   </div>
-</div>
+</dialog>
 
-<dialog id="log">
-  <form method="dialog" class="sheet">
-
+<dialog id="log" aria-labelledby="log-title">
+  <form class="sheet" id="log-form">
     <header class="sheet-head">
-      <h2>Log sessions</h2>
-      <p>Answer the questions for one session, or upload a file from Strava or Suunto.
-         Everything stays on this device.</p>
-      <div class="seg" id="log-tabs" role="tablist" aria-label="How to add sessions">
-        <button type="button" data-pane="ask" aria-selected="true" role="tab">Questionnaire</button>
-        <button type="button" data-pane="file" aria-selected="false" role="tab">File upload</button>
+      <h2 id="log-title">Log sessions</h2>
+      <p>Answer the questions for one session, or read several from a Strava or Suunto file.</p>
+      <div class="seg" id="log-tabs" role="group" aria-label="How to add sessions">
+        <button type="button" data-pane="ask">Questionnaire</button>
+        <button type="button" data-pane="file">File upload</button>
       </div>
     </header>
 
-    <div id="pane-ask">
+    <div id="pane-ask" class="pane">
+      <p class="saved" id="q-saved" role="status" hidden></p>
       <ol class="qs">
         <li>
-          <label for="q-session"><span class="qn">1</span> Which session are you logging?</label>
+          <label for="q-session">Which session are you logging?</label>
           <select id="q-session"></select>
           <p class="hint" id="q-planned"></p>
         </li>
-        <li>
-          <label for="q-km"><span class="qn">2</span> How far did you go?</label>
-          <div class="unit"><input id="q-km" type="number" step="0.01" min="0" inputmode="decimal"><span>km</span></div>
+        <li id="q-test-item" hidden>
+          <label for="q-test" id="q-test-label"></label>
+          <div class="unit"><input id="q-test" type="text" inputmode="text" autocomplete="off" placeholder="27:15"><span>time</span></div>
+          <p class="hint" id="q-test-hint"></p>
+        </li>
+        <li id="q-km-item">
+          <label for="q-km" id="q-km-label">How far did you go?</label>
+          <div class="unit"><input id="q-km" type="number" step="any" min="0" inputmode="decimal"><span>km</span></div>
         </li>
         <li>
-          <label for="q-time"><span class="qn">3</span> How long did it take?</label>
-          <div class="unit"><input id="q-time" type="text" inputmode="text" placeholder="1:40:50"><span>h:mm:ss</span></div>
-          <p class="hint" id="q-pace">Your pace appears here once distance and time are in.</p>
-        </li>
-        <li>
-          <span class="qlabel" id="q-rpe-label"><span class="qn">4</span> How hard did it feel?</span>
-          <div class="rpe" id="q-rpe" role="radiogroup" aria-labelledby="q-rpe-label"></div>
-          <p class="hint">1 is a stroll · 5 easy · 7 comfortably hard · 9 grinding · 10 all out</p>
+          <label for="q-time" id="q-time-label">How long did it take?</label>
+          <div class="unit"><input id="q-time" type="text" inputmode="text" autocomplete="off" placeholder="1:40:50"><span>h:mm:ss</span></div>
+          <p class="hint" id="q-pace"></p>
         </li>
         <li id="q-mp-item" hidden>
-          <label for="q-mp"><span class="qn">5</span> What pace were the marathon-pace blocks?</label>
-          <div class="unit"><input id="q-mp" type="text" inputmode="text" placeholder="6:24"><span>/km</span></div>
+          <label for="q-mp">What pace were the goal-pace kilometres?</label>
+          <div class="unit"><input id="q-mp" type="text" inputmode="text" autocomplete="off" placeholder="5:41"><span>/km</span></div>
           <p class="hint" id="q-mp-hint"></p>
         </li>
         <li>
-          <label for="q-note"><span class="qn">6</span> Anything worth remembering?</label>
-          <textarea id="q-note" rows="2" placeholder="Heat, fuelling, how the legs felt"></textarea>
+          <span class="qlabel" id="q-rpe-label">How hard did it feel?</span>
+          <div class="rpe" id="q-rpe" role="radiogroup" aria-labelledby="q-rpe-label"></div>
+          <p class="hint">1 is a stroll, 5 easy, 7 comfortably hard, 9 grinding, 10 all out.</p>
+        </li>
+        <li>
+          <label for="q-note">Anything worth remembering?</label>
+          <textarea id="q-note" rows="2" placeholder="Heat, fuel, how the legs felt"></textarea>
         </li>
       </ol>
-
-      <p class="saved" id="q-saved" hidden></p>
-
+      <p class="err" id="q-error" role="alert" hidden></p>
       <div class="row">
-        <button type="button" class="btn ghost" id="q-clear">Clear</button>
-        <button type="button" class="btn primary" id="q-save">Clear session</button>
+        <button type="button" class="btn ghost" id="q-delete">Delete entry</button>
+        <button type="button" class="btn primary" id="q-save">Save session</button>
       </div>
     </div>
 
-    <div id="pane-file" hidden>
+    <div id="pane-file" class="pane" hidden>
       <label id="import-drop" for="import-file" class="drop">
-        <b>Choose files</b> or drop them here
-        <span>Strava <code>activities.csv</code> from your data export · <code>.gpx</code> · <code>.tcx</code></span>
-        <input id="import-file" type="file" multiple accept=".csv,.gpx,.tcx,.xml,.txt" hidden>
+        <b>Choose files</b>
+        <span>Strava <code>activities.csv</code> from your data export, or <code>.gpx</code> and <code>.tcx</code> from either app</span>
+        <input id="import-file" type="file" multiple accept=".csv,.gpx,.tcx,.xml,.txt">
       </label>
-
       <label class="field-label" for="import-text">Or paste one session per line
-        <textarea id="import-text" rows="3" placeholder="2026-09-16  6.2 km  42:10  rpe 4  hot, felt fine"></textarea>
+        <textarea id="import-text" rows="3" placeholder="2027-01-05  6.2 km  42:10  rpe 4  hot, felt fine"></textarea>
       </label>
-      <div><button type="button" class="btn sm" id="import-read">Read pasted lines</button></div>
-
+      <div class="actions"><button type="button" class="btn sm" id="import-read">Read pasted lines</button></div>
       <div id="import-preview" class="imp-list"></div>
-
-      <div class="row">
-        <button type="button" class="btn primary" id="import-apply" hidden>Log sessions</button>
-      </div>
+      <div class="row"><button type="button" class="btn primary" id="import-apply" hidden>Log sessions</button></div>
     </div>
 
-    <div class="row sheet-foot">
-      <button type="button" class="btn ghost" id="log-close">Close</button>
-    </div>
+    <div class="sheet-foot"><button type="button" class="btn ghost" id="log-close">Close</button></div>
   </form>
 </dialog>
 
+<script src="assets/plan-2026.js"></script>
 <script src="assets/plan.js"></script>
+<script src="assets/fitness.js"></script>
+<script src="assets/core.js"></script>
 <script src="assets/app.js"></script>
+<script src="assets/goal.js"></script>
 <script src="assets/quest.js"></script>
 <script src="assets/perf.js"></script>
 <script src="assets/import.js"></script>

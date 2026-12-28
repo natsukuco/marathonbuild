@@ -1,348 +1,246 @@
-/* Bring real sessions in from Strava or Suunto.
-   Reads Strava's bulk-export activities.csv, or GPX / TCX files exported from
-   either app, or a pasted line per session. Everything is parsed in the browser —
-   no upload, no account, no API key. */
+/* Bring sessions in from Strava or Suunto: Strava's activities.csv, GPX or TCX files
+   from either app, or one pasted line per session. Everything is read in the browser. */
 
 (function () {
   "use strict";
 
-  var MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
-  var pending = [];
+  const C = CORE, A = APP, $ = A.$, esc = A.esc;
+  const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+  let read = [], rows = [], asUtc = false;
 
-  /* ---------- helpers ---------- */
+  const valid = (d) => !isNaN(d);
+  const round1 = (v) => Math.round(v * 10) / 10;
+  const message = (html) => '<p class="imp-msg">' + html + '</p>';
 
-  function iso(d) {
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  }
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
-  function hhmm(sec) {
-    if (!sec) return "";
-    sec = Math.round(sec);
-    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-    return h ? h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0")
-             : m + ":" + String(s).padStart(2, "0");
-  }
-  function pace(km, sec) {
-    if (!km || !sec) return "";
-    var p = Math.round(sec / km);
-    return Math.floor(p / 60) + ":" + String(p % 60).padStart(2, "0");
-  }
+  /* ---------- readers ---------- */
 
-  /* ---------- parsers ---------- */
-
-  // Minimal RFC-4180 reader: handles quoted fields containing commas and newlines.
-  function readCsv(text) {
-    var rows = [], row = [], val = "", q = false;
-    for (var i = 0; i < text.length; i++) {
-      var c = text[i];
+  // Minimal RFC 4180: quoted fields may hold commas, quotes and line breaks.
+  function csvRows(text) {
+    const out = [];
+    let row = [], val = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
       if (q) {
-        if (c === '"') { if (text[i + 1] === '"') { val += '"'; i++; } else q = false; }
-        else val += c;
+        if (c === '"') { if (text[i + 1] === '"') { val += '"'; i++; } else q = false; } else val += c;
       } else if (c === '"') q = true;
       else if (c === ",") { row.push(val); val = ""; }
-      else if (c === "\n") { row.push(val); rows.push(row); row = []; val = ""; }
+      else if (c === "\n") { row.push(val); out.push(row); row = []; val = ""; }
       else if (c !== "\r") val += c;
     }
-    if (val.length || row.length) { row.push(val); rows.push(row); }
-    return rows.filter(function (r) { return r.length > 1; });
+    if (val.length || row.length) { row.push(val); out.push(row); }
+    return out.filter((r) => r.length > 1);
   }
 
-  function findCol(head, names) {
-    for (var n = 0; n < names.length; n++) {
-      for (var i = 0; i < head.length; i++) {
-        if (head[i].trim().toLowerCase() === names[n]) return i;
-      }
-    }
-    for (var n2 = 0; n2 < names.length; n2++) {
-      for (var j = 0; j < head.length; j++) {
-        if (head[j].trim().toLowerCase().indexOf(names[n2]) === 0) return j;
-      }
-    }
+  function column(head, names) {
+    const h = head.map((x) => x.replace(/^\uFEFF/, "").trim().toLowerCase());
+    for (const n of names) { const i = h.indexOf(n); if (i > -1) return i; }
+    for (const n of names) { const i = h.findIndex((x) => x.indexOf(n) === 0); if (i > -1) return i; }
     return -1;
   }
 
-  function parseCsv(text, src) {
-    var rows = readCsv(text);
-    if (rows.length < 2) return [];
-    var head = rows[0];
-    var cDate = findCol(head, ["activity date", "date", "start time", "datum"]);
-    var cName = findCol(head, ["activity name", "name", "title"]);
-    var cDist = findCol(head, ["distance", "distance (km)", "distanz"]);
-    var cMove = findCol(head, ["moving time", "duration", "elapsed time", "time"]);
-    var cType = findCol(head, ["activity type", "type", "sport"]);
-    if (cDate < 0 || cDist < 0) return [];
-
-    var out = [];
-    for (var r = 1; r < rows.length; r++) {
-      var row = rows[r];
-      var when = new Date(String(row[cDate]).replace(/,/g, " "));
-      if (isNaN(when)) continue;
-      var km = parseFloat(String(row[cDist]).replace(/[^\d.\-]/g, ""));
-      if (!isFinite(km) || km < 0) continue;
-      if (km > 200) km = km / 1000;               // some exports use metres
-      var sec = cMove > -1 ? parseFloat(String(row[cMove]).replace(/[^\d.\-]/g, "")) : NaN;
-      if (km === 0 && !(isFinite(sec) && sec > 0)) continue;   // nothing to log
-      out.push({
-        d: iso(when),
-        km: Math.round(km * 10) / 10,
-        time: isFinite(sec) && sec > 0 ? sec : undefined,
-        name: cName > -1 ? row[cName] : "",
-        type: cType > -1 ? row[cType] : "",
-        src: src
-      });
-    }
-    return out;
+  function fromCsv(text) {
+    const table = csvRows(text);
+    if (table.length < 2) return [];
+    const at = {
+      date: column(table[0], ["activity date", "date", "start time", "datum"]),
+      name: column(table[0], ["activity name", "name", "title"]),
+      dist: column(table[0], ["distance", "distance (km)", "distanz"]),
+      time: column(table[0], ["moving time", "duration", "elapsed time", "time"]),
+      type: column(table[0], ["activity type", "type", "sport"])
+    };
+    if (at.date < 0 || at.dist < 0) return [];
+    const num = (v) => parseFloat(String(v).replace(/[^\d.\-]/g, ""));
+    return table.slice(1).map((r) => {
+      const stamp = String(r[at.date]).replace(/,/g, " ").trim(), local = new Date(stamp);
+      if (!valid(local)) return null;
+      // Strava doesn't say whether these times are local or UTC, so keep both readings.
+      const utc = /z$|gmt|utc|[+-]\d\d:?\d\d$/i.test(stamp) ? local : new Date(stamp + " UTC");
+      let km = num(r[at.dist]);
+      const sec = at.time > -1 ? num(r[at.time]) : NaN;
+      if (!(km >= 0)) return null;
+      if (km > 200) km /= 1000;                                       // some exports use metres
+      if (km === 0 && !(sec > 0)) return null;
+      return { d: C.iso(local), u: C.iso(valid(utc) ? utc : local), km: round1(km), time: sec > 0 ? sec : undefined, name: at.name > -1 ? r[at.name] : "", type: at.type > -1 ? r[at.type] : "" };
+    }).filter(Boolean);
   }
 
-  function haversine(a, b) {
-    var R = 6371000, toRad = Math.PI / 180;
-    var dLat = (b[0] - a[0]) * toRad, dLon = (b[1] - a[1]) * toRad;
-    var la1 = a[0] * toRad, la2 = b[0] * toRad;
-    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(la1) * Math.cos(la2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  function metresBetween(a, b) {
+    const rad = Math.PI / 180, dLat = (b[0] - a[0]) * rad, dLon = (b[1] - a[1]) * rad;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLon / 2) ** 2;
+    return 12742000 * Math.asin(Math.min(1, Math.sqrt(h)));
   }
 
-  function parseXml(text, filename) {
-    var doc = new DOMParser().parseFromString(text, "application/xml");
+  function fromXml(text, filename) {
+    const doc = new DOMParser().parseFromString(text, "application/xml");
     if (doc.querySelector("parsererror")) return [];
+    const all = (el, tag) => Array.prototype.slice.call(el.getElementsByTagName(tag));
+    const own = filename.replace(/\.[^.]+$/, "");
+    const done = (start, metres, sec, name) => (start && valid(start) && metres > 0
+      ? [{ d: C.iso(start), km: round1(metres / 1000), time: sec > 0 ? sec : undefined, name: name, type: "Run" }] : []);
 
-    // TCX carries distance and duration outright — trust it over the track.
-    var laps = doc.getElementsByTagName("Lap");
+    const laps = all(doc, "Lap");                                     // TCX states distance and time outright
     if (laps.length) {
-      var metres = 0, secs = 0, start = null;
-      for (var i = 0; i < laps.length; i++) {
-        var dm = laps[i].getElementsByTagName("DistanceMeters")[0];
-        var ts = laps[i].getElementsByTagName("TotalTimeSeconds")[0];
-        if (dm) metres += parseFloat(dm.textContent) || 0;
-        if (ts) secs += parseFloat(ts.textContent) || 0;
-        if (!start && laps[i].getAttribute("StartTime")) start = new Date(laps[i].getAttribute("StartTime"));
-      }
-      var id = doc.getElementsByTagName("Id")[0];
-      if (!start && id) start = new Date(id.textContent);
-      if (start && !isNaN(start) && metres > 0) {
-        return [{ d: iso(start), km: Math.round(metres / 100) / 10, time: secs || undefined,
-                  name: filename.replace(/\.[^.]+$/, ""), type: "TCX", src: "tcx" }];
-      }
-      return [];
+      const total = (tag) => laps.reduce((a, l) => { const x = l.getElementsByTagName(tag)[0]; return a + (x ? parseFloat(x.textContent) || 0 : 0); }, 0);
+      const id = all(doc, "Id")[0];
+      return done(new Date(laps[0].getAttribute("StartTime") || (id && id.textContent)), total("DistanceMeters"), total("TotalTimeSeconds"), own);
     }
 
-    // GPX: measure the track.
-    var pts = doc.getElementsByTagName("trkpt");
-    if (!pts.length) pts = doc.getElementsByTagName("rtept");
-    if (pts.length < 2) return [];
-
-    var metres2 = 0, prev = null, first = null, last = null;
-    for (var j = 0; j < pts.length; j++) {
-      var lat = parseFloat(pts[j].getAttribute("lat")), lon = parseFloat(pts[j].getAttribute("lon"));
-      if (!isFinite(lat) || !isFinite(lon)) continue;
-      if (prev) metres2 += haversine(prev, [lat, lon]);
-      prev = [lat, lon];
-      var tEl = pts[j].getElementsByTagName("time")[0];
-      if (tEl) {
-        var when2 = new Date(tEl.textContent);
-        if (!isNaN(when2)) { if (!first) first = when2; last = when2; }
-      }
-    }
-    if (!first || metres2 <= 0) return [];
-    var nameEl = doc.getElementsByTagName("name")[0];
-    return [{
-      d: iso(first),
-      km: Math.round(metres2 / 100) / 10,
-      time: last && last > first ? (last - first) / 1000 : undefined,
-      name: nameEl ? nameEl.textContent : filename.replace(/\.[^.]+$/, ""),
-      type: "GPX",
-      src: "gpx"
-    }];
-  }
-
-  // One session per line: "2026-09-16 6.2 km 42:10 rpe 4 hot, felt fine"
-  function parseText(text) {
-    var out = [];
-    text.split(/\n+/).forEach(function (line) {
-      var raw = line.trim();
-      if (!raw) return;
-      var rest = raw, when = null;
-
-      var mIso = rest.match(/(\d{4})-(\d{2})-(\d{2})/);
-      if (mIso) {
-        when = new Date(+mIso[1], +mIso[2] - 1, +mIso[3]);
-        rest = rest.replace(mIso[0], " ");
-      } else {
-        var mTxt = rest.match(/(\d{1,2})\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/i);
-        if (mTxt) {
-          when = new Date(2026, MONTHS[mTxt[2].toLowerCase()], +mTxt[1]);
-          rest = rest.replace(mTxt[0], " ");
-        }
-      }
-      if (!when || isNaN(when)) return;
-
-      var mRpe = rest.match(/rpe\s*:?\s*(\d{1,2})/i);
-      var rpe;
-      if (mRpe) { rpe = +mRpe[1]; rest = rest.replace(mRpe[0], " "); }
-
-      var mTime = rest.match(/\b(\d{1,2}):([0-5]\d)(?::([0-5]\d))?\b/);
-      var sec;
-      if (mTime) {
-        sec = mTime[3] ? (+mTime[1] * 3600 + +mTime[2] * 60 + +mTime[3]) : (+mTime[1] * 60 + +mTime[2]);
-        rest = rest.replace(mTime[0], " ");
-      }
-
-      var mKm = rest.match(/(\d+(?:\.\d+)?)\s*k?m\b/i) || rest.match(/(\d+(?:\.\d+)?)/);
-      var km;
-      if (mKm) { km = parseFloat(mKm[1]); rest = rest.replace(mKm[0], " "); }
-      if (!isFinite(km)) return;
-
-      out.push({
-        d: iso(when), km: Math.round(km * 10) / 10, time: sec, rpe: rpe,
-        name: "",
-        note: rest.replace(/[,;·|]+/g, " ").replace(/\s+/g, " ").trim() || undefined,
-        type: "typed", src: "manual"
-      });
+    let pts = all(doc, "trkpt");                                      // GPX: measure the track
+    if (!pts.length) pts = all(doc, "rtept");
+    let metres = 0, prev = null, first = null, last = null;
+    pts.forEach((p) => {
+      const here = [parseFloat(p.getAttribute("lat")), parseFloat(p.getAttribute("lon"))];
+      if (!isFinite(here[0]) || !isFinite(here[1])) return;
+      if (prev) metres += metresBetween(prev, here);
+      prev = here;
+      const stamp = p.getElementsByTagName("time")[0], when = stamp ? new Date(stamp.textContent) : null;
+      if (when && valid(when)) { first = first || when; last = when; }
     });
-    return out;
+    const name = all(doc, "name")[0];
+    return done(first, metres, first ? (last - first) / 1000 : 0, name ? name.textContent : own);
   }
 
-  /* ---------- preview ---------- */
+  // "2027-01-05 6.2 km 42:10 rpe 4 hot, felt fine", or "5 jan 6.2 42:10"
+  function fromText(text) {
+    return text.split(/\n+/).map((line) => {
+      let rest = line.trim(), when = null, m;
+      const take = (re) => { const x = rest.match(re); if (x) rest = rest.replace(x[0], " "); return x; };
+      if ((m = take(/(\d{4})-(\d{2})-(\d{2})/))) when = new Date(+m[1], +m[2] - 1, +m[3]);
+      else if ((m = take(/(\d{1,2})\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\s+(20\d\d))?/i))) {
+        const now = new Date();
+        when = new Date(m[3] ? +m[3] : now.getFullYear(), MONTHS[m[2].toLowerCase()], +m[1]);
+        if (!m[3] && when - now > 7 * 86400000) when.setFullYear(when.getFullYear() - 1);   // no year: the last time that date came round
+      }
+      if (!when || !valid(when)) return null;
+      const rpe = take(/rpe\s*:?\s*(\d{1,2})/i);
+      const time = take(/\b\d{1,2}:[0-5]\d(?::[0-5]\d)?\b/);
+      const dist = take(/(\d+(?:\.\d+)?)\s*km?\b/i) || take(/(\d+(?:\.\d+)?)/);
+      if (!dist && !time) return null;
+      const km = dist ? +dist[1] : 0;
+      return { d: C.iso(when), km: round1(km), time: time ? C.parseTime(time[0], km) : undefined, rpe: rpe ? Math.min(10, +rpe[1]) : undefined,
+        name: "", note: rest.replace(/[,;·|]+/g, " ").replace(/\s+/g, " ").trim() || undefined, type: "" };
+    }).filter(Boolean);
+  }
 
-  function merge(list) {
-    // Several activities on one day (double session, warm-up logged apart) add up.
-    var byDay = {};
-    list.forEach(function (a) {
-      if (!byDay[a.d]) { byDay[a.d] = Object.assign({}, a); return; }
-      var m = byDay[a.d];
-      m.km = Math.round((m.km + a.km) * 10) / 10;
-      m.time = (m.time || 0) + (a.time || 0) || undefined;
-      if (a.name && m.name.indexOf(a.name) < 0) m.name = (m.name ? m.name + " + " : "") + a.name;
-      if (a.note && (!m.note || m.note.indexOf(a.note) < 0)) m.note = (m.note ? m.note + " · " : "") + a.note;
+  /* ---------- matching to the plan ---------- */
+
+  const sort = (a) => (/run|jog|track|trail/i.test(a.type) || !a.type ? "run"
+    : /weight|strength|workout|gym|crossfit|yoga|pilates|mobility|stretch/i.test(a.type) ? "gym" : "other");
+  const dateOf = (a) => (asUtc && a.u ? a.u : a.d);
+
+  function fits(a, d) {
+    const s = C.byDate[d], k = sort(a);
+    if (!s || s.kind === "rest") return null;
+    if (C.isGym(s)) return k === "gym" || (k === "run" && !a.km) ? s : null;
+    return k === "run" && a.km > 0 ? s : null;
+  }
+
+  // Several files for one session (warm-up, race, cool-down) add up to one entry.
+  function match() {
+    const byDay = {};
+    rows = [];
+    read.forEach((a) => {
+      const d = dateOf(a), s = fits(a, d), key = s ? d : d + "/" + rows.length;
+      if (!s && !C.byDate[d]) return;                                 // outside both plans
+      const have = byDay[key];
+      if (have) {
+        have.km = round1(have.km + a.km);
+        have.time = (have.time || 0) + (a.time || 0) || undefined;
+        if (a.name && have.name.indexOf(a.name) < 0) have.name += (have.name ? " + " : "") + a.name;
+        if (a.note) have.note = (have.note ? have.note + " · " : "") + a.note;
+        return;
+      }
+      byDay[key] = Object.assign({}, a, { d: d, s: s, take: !!s });
+      rows.push(byDay[key]);
     });
-    return Object.keys(byDay).sort().map(function (d) { return byDay[d]; });
+    rows.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
   }
 
-  function preview(list) {
-    pending = merge(list);
-    var box = document.getElementById("import-preview");
-    var apply = document.getElementById("import-apply");
+  function load(list) {
+    read = list;
+    const score = (utc) => read.filter((a) => fits(a, utc && a.u ? a.u : a.d)).length;
+    asUtc = score(true) >= score(false);                              // whichever reading lands on more planned days
+    match();
+    draw();
+  }
 
-    if (!pending.length) {
-      box.innerHTML = '<p class="imp-msg">Nothing readable in that. Strava\'s <b>activities.csv</b>, a <b>.gpx</b> or <b>.tcx</b> file, ' +
-        'or one line per session like <code>2026-09-16 6.2km 42:10 rpe 4</code>.</p>';
-      apply.hidden = true;
+  /* ---------- the list ---------- */
+
+  const count = () => rows.filter((r) => r.take).length;
+  function button() {
+    const n = count();
+    $("import-apply").hidden = !n;
+    $("import-apply").textContent = "Log " + A.plural(n, "session");
+  }
+
+  function draw() {
+    const box = $("import-preview"), on = rows.filter((r) => r.s), off = rows.length - on.length;
+    const shifts = read.some((a) => a.u && a.u !== a.d);
+    if (!on.length) {
+      box.innerHTML = message(!read.length
+        ? "Nothing readable in that. It takes Strava's <code>activities.csv</code>, a <code>.gpx</code> or <code>.tcx</code> file, or a line like <code>2027-01-05 6.2 km 42:10 rpe 4</code>."
+        : "None of the " + A.plural(read.length, "activity", "activities") + " in that fall on a planned day. If you ran a day early or late, log it by hand against the session it replaced.");
+      button();
       return;
     }
+    box.innerHTML = on.map((r) => {
+      const i = rows.indexOf(r), have = C.isDone(r.d);
+      return '<label class="imp-row"><input type="checkbox" data-i="' + i + '"' + (r.take ? " checked" : "") + '>' +
+        '<span class="imp-when">' + A.fmtDayDate(r.d) + '</span>' +
+        '<span class="imp-what"><b>' + esc(r.s.t) + '</b><span>' + (have ? "Replaces your entry. " : "") + esc(r.name || r.note || r.type || "typed in") + '</span></span>' +
+        '<span class="imp-num">' + (r.km ? r.km + " km" : C.fmtClock(r.time || 0)) + (r.km && r.time ? '<span>' + C.fmtPace(r.time / r.km) + '/km</span>' : "") + '</span></label>';
+    }).join("") +
+      (shifts ? message("Dates a day out? <button type=\"button\" class=\"btn sm ghost\" id=\"import-flip\">Shift the dates</button>") : "") +
+      (off ? message(A.plural(off, "other activity", "other activities") + " left out: a different sport, or no session planned that day.") : "") +
+      (on.some((r) => r.s.test) ? message("A test day is in here. Open it afterwards and add your time for the test itself.") : "");
+    button();
+  }
 
-    var matched = 0;
-    var rows = pending.map(function (a, i) {
-      var s = window.MB.sessionOn(a.d);
-      var strength = s && (s.kind === "gym" || s.kind === "mobility");
-      a.match = !!s;
-      a.take = !!s && (a.km > 0 || strength);
-      if (a.take) matched++;
-      return '<label class="imp-row' + (s ? "" : " off") + '">' +
-        '<input type="checkbox" data-i="' + i + '"' + (a.take ? " checked" : "") + (s ? "" : " disabled") + '>' +
-        '<span class="imp-when">' + new Date(a.d + "T00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + '</span>' +
-        '<span class="imp-what">' +
-          (s ? '<b>' + esc(s.t) + '</b>' : '<b>No session that day</b>') +
-          '<span>' + esc(a.name || a.note || (a.src === "manual" ? "typed in" : a.type)) + '</span>' +
-        '</span>' +
-        '<span class="imp-num">' +
-          (a.km > 0 ? a.km + ' km' : hhmm(a.time) || 'no distance') +
-          (a.km > 0 && a.time
-            ? '<span>' + hhmm(a.time) + (pace(a.km, a.time) ? ' · ' + pace(a.km, a.time) + '/km' : "") + '</span>'
-            : "") +
-        '</span>' +
-      '</label>';
-    }).join("");
-
-    box.innerHTML = rows + '<p class="imp-msg">' + matched + ' of ' + pending.length +
-      ' matched a session in the plan. Days with no session are skipped, and anything with no distance ' +
-      'is left unticked unless it lands on a gym day — tick it yourself if it belongs.</p>';
-    apply.hidden = matched === 0;
-    apply.textContent = "Log " + matched + " session" + (matched === 1 ? "" : "s");
+  function apply() {
+    const take = rows.filter((r) => r.take);
+    take.forEach((r) => {
+      const prev = C.entry(r.d) || {};
+      C.state.log[r.d] = { done: true, km: r.km || undefined, time: r.time, test: prev.test, mp: prev.mp,
+        rpe: r.rpe != null ? r.rpe : prev.rpe, note: r.note || prev.note, act: r.name || prev.act, src: "import" };
+    });
+    C.save();
+    read = []; rows = [];
+    $("import-text").value = "";
+    $("import-file").value = "";
+    $("import-preview").innerHTML = message("Logged " + A.plural(take.length, "session") + ". Add more, or close this.");
+    $("import-apply").hidden = true;
+    A.renderAll();
   }
 
   /* ---------- wiring ---------- */
 
   function readFiles(files) {
-    var jobs = Array.prototype.map.call(files, function (f) {
-      return new Promise(function (res) {
-        var fr = new FileReader();
-        fr.onload = function () {
-          var text = String(fr.result);
-          var name = f.name.toLowerCase();
-          try {
-            if (name.endsWith(".csv")) res(parseCsv(text, "strava"));
-            else if (name.endsWith(".gpx") || name.endsWith(".tcx") || name.endsWith(".xml")) res(parseXml(text, f.name));
-            else if (name.endsWith(".fit")) res([]);
-            else res(text.indexOf(",") > -1 && text.indexOf("\n") > -1 ? parseCsv(text, "strava") : parseText(text));
-          } catch (e) { res([]); }
-        };
-        fr.onerror = function () { res([]); };
-        fr.readAsText(f);
-      });
-    });
-
-    Promise.all(jobs).then(function (lists) {
-      var all = [].concat.apply([], lists);
-      var fit = Array.prototype.filter.call(files, function (f) { return /\.fit$/i.test(f.name); }).length;
-      preview(all);
-      if (fit) {
-        document.getElementById("import-preview").insertAdjacentHTML("beforeend",
-          '<p class="imp-msg">' + fit + ' .fit file' + (fit === 1 ? "" : "s") +
-          ' skipped — Suunto can export the same activity as GPX or TCX, which this reads.</p>');
-      }
+    const list = Array.prototype.slice.call(files), fit = list.filter((f) => /\.fit(\.gz)?$/i.test(f.name)).length;
+    Promise.all(list.map((f) => f.text().then((text) => {
+      if (/\.fit(\.gz)?$/i.test(f.name)) return [];
+      if (/\.(gpx|tcx|xml)$/i.test(f.name) || /^\s*<\?xml/.test(text)) return fromXml(text, f.name);
+      const table = fromCsv(text);
+      return table.length ? table : fromText(text);
+    }).catch(() => []))).then((lists) => {
+      load([].concat.apply([], lists));
+      if (fit) $("import-preview").insertAdjacentHTML("beforeend", message(A.plural(fit, ".fit file") + " skipped. Export the same activity from Suunto as GPX or TCX."));
     });
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
-    var file = document.getElementById("import-file");
-    var text = document.getElementById("import-text");
-
-    document.getElementById("import-preview").innerHTML =
-      '<p class="imp-msg">Choose a file or paste your sessions, and every activity that lands on a ' +
-      'plan day is listed here for you to confirm before anything is logged.</p>';
-
-    file.addEventListener("change", function () { if (file.files.length) readFiles(file.files); });
-
-    var drop = document.getElementById("import-drop");
-    ["dragover", "dragenter"].forEach(function (ev) {
-      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); });
+  A.onStart(() => {
+    const drop = $("import-drop");
+    $("import-preview").innerHTML = message("Every activity that lands on a planned day is listed here first. Nothing is saved until you confirm.");
+    $("import-file").addEventListener("change", (ev) => { if (ev.target.files.length) readFiles(ev.target.files); });
+    ["dragover", "dragenter"].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+    ["dragleave", "drop"].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+    drop.addEventListener("drop", (e) => { if (e.dataTransfer && e.dataTransfer.files.length) readFiles(e.dataTransfer.files); });
+    $("import-read").addEventListener("click", () => load(fromText($("import-text").value)));
+    $("import-preview").addEventListener("change", (e) => {
+      if (e.target.dataset.i) { rows[+e.target.dataset.i].take = e.target.checked; button(); }
     });
-    ["dragleave", "drop"].forEach(function (ev) {
-      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("over"); });
+    $("import-preview").addEventListener("click", (e) => {
+      if (e.target.id === "import-flip") { asUtc = !asUtc; match(); draw(); }
     });
-    drop.addEventListener("drop", function (e) {
-      if (e.dataTransfer && e.dataTransfer.files.length) readFiles(e.dataTransfer.files);
-    });
-
-    document.getElementById("import-read").addEventListener("click", function () {
-      preview(parseText(text.value));
-    });
-
-    document.getElementById("import-preview").addEventListener("change", function (e) {
-      var cb = e.target.closest("input[type=checkbox]");
-      if (!cb) return;
-      pending[+cb.dataset.i].take = cb.checked;
-      var n = pending.filter(function (a) { return a.take; }).length;
-      var apply = document.getElementById("import-apply");
-      apply.hidden = n === 0;
-      apply.textContent = "Log " + n + " session" + (n === 1 ? "" : "s");
-    });
-
-    document.getElementById("import-apply").addEventListener("click", function () {
-      var take = pending.filter(function (a) { return a.take; });
-      window.MB.applyImport(take);
-      document.getElementById("import-preview").innerHTML =
-        '<p class="imp-msg">Logged ' + take.length + ' session' + (take.length === 1 ? "" : "s") +
-        '. Add more, or close when you are done.</p>';
-      document.getElementById("import-apply").hidden = true;
-      pending = [];
-      text.value = "";
-      file.value = "";
-    });
+    $("import-apply").addEventListener("click", apply);
   });
 })();

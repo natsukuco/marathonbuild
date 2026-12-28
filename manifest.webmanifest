@@ -1,7 +1,7 @@
 {
-  "name": "Sub-4:30 System",
-  "short_name": "4:30",
-  "description": "Hunter's status interface for a 12-week marathon build to 4:30:00 \u2014 race Sunday 6 December 2026.",
+  "name": "Sub-4 System",
+  "short_name": "Sub-4",
+  "description": "A 48-week marathon plan for 4:00:00 on 5 December 2027: four runs a week in five training blocks.",
   "start_url": "index.html",
   "scope": "./",
   "display": "standalone",
