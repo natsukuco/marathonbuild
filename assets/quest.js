@@ -8,6 +8,12 @@
   const pct = (v, max) => Math.max(0, Math.min(100, Math.round((v / max) * 100)));
   let showAll = false;
 
+  // 100 is the plan's own peak: its longest run and its biggest four weeks.
+  const PEAK = {
+    run: Math.max.apply(null, PLAN.blocks.map((b) => b.longest)),
+    month: Math.max.apply(null, PLAN.weeks.slice(3, -1).map((w) => PLAN.weeks.slice(w.n - 4, w.n).reduce((a, x) => a + x.km, 0)))
+  };
+
   /* ---------- attributes ---------- */
 
   function attributes() {
@@ -25,8 +31,8 @@
     const start = "starts " + A.fmtDate(PLAN.meta.startDate);
 
     return [
-      ["Endurance", pct(longest, 32), longest ? A.kmText(longest) + " longest in 8 weeks" : "no runs in 8 weeks"],
-      ["Stamina", pct(month, 225), month ? Math.round(month) + " km in 28 days" : "no runs in 28 days"],
+      ["Endurance", pct(longest, PEAK.run), longest ? A.kmText(longest) + " longest in 8 weeks" : "no runs in 8 weeks"],
+      ["Stamina", pct(month, PEAK.month), month ? Math.round(month) + " km in 28 days" : "no runs in 28 days"],
       ["Speed", !lv ? 0 : lv >= goal ? 100 : pct(lv - from, goal - from), lv ? C.fmtHm(C.worth(last)) + " shape, 100 is " + C.fmtHm(C.goal()) : "no result yet"],
       ["Strength", gym.length ? pct(hit(gym), gym.length) : 0, gym.length ? hit(gym) + " of " + gym.length + " gym sessions" : start],
       ["Discipline", ran.length ? pct(hit(ran), ran.length) : 0, ran.length ? hit(ran) + " of " + ran.length + " runs" : start],

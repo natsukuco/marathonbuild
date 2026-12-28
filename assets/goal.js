@@ -39,7 +39,8 @@
   /* ---------- what a result means ---------- */
 
   const minutes = (sec) => A.plural(Math.round(sec / 60), "minute");
-  const nearestGoal = (sec) => PLAN.goals.reduce((a, g) => (Math.abs(g - sec) < Math.abs(a - sec) ? g : a));
+  // The target on offer nearest to a time, and always slower than the one you have.
+  const easier = (sec) => hm(Math.max(C.goal() + 600, C.targets().reduce((a, g) => (Math.abs(g - sec) < Math.abs(a - sec) ? g : a))));
 
   // A race or time trial outside the plan's own tests: how far is the goal from there?
   // The limits are for a whole year, so they shrink with the tests still to come.
@@ -48,15 +49,20 @@
     if (gap <= 0) return ["good", "You're already in " + hm(w) + " shape.", "Pick a faster target below, or treat " + name + " as a race you can run with something in hand."];
     const left = tests.filter((c) => c.d > r.d), whole = left.length === tests.length;
     const share = Math.max(left.length / tests.length, 0.125), year = gap / share;
-    const decider = left[1] || left[0];
+    const goalRuns = C.all.filter((s) => s.gp)[0].d, before = left.filter((c) => c.d < goalRuns);
+    const decider = before[1] || before[0] || left[0];
     const head = name + " is " + minutes(gap) + " faster. ";
     const next = whole ? "It splits into four tests" + (gap >= 240 ? ", about " + minutes(gap / 4) + " each." : ".")
       : left.length ? "The next checkpoint is a " + A.raceName(left[0].km) + " in " + clock(C.checkTime(left[0])) + " on " + A.fmtDate(left[0].d) + "."
       : "The dress rehearsal is the final check.";
     if (year <= 1200) return ["good", "Within reach this year.", head + next];
     if (year <= 2700) return ["", "Ambitious, but not out of reach.", head + next];
-    if (year <= 3900 && decider) return ["warn", whole ? "A big ask for one year." : "A big ask from here.", head + "Train for it, and let the " + A.raceName(decider.km) + " on " + A.fmtDate(decider.d) + " decide whether the target moves."];
-    return ["warn", "Probably a two-year goal.", head + hm(nearestGoal(w - 2400 * share)) + " in 2027 and " + name + " the year after is the safer way to get there."];
+    const real = easier(w - 2400 * share);
+    if (year <= 3900 && decider) return ["warn", whole ? "A big ask for one year." : "A big ask from here.", head + real + " is more realistic. " +
+      (before.length ? "You don't have to choose yet: goal-pace runs start on " + A.fmtDate(goalRuns) + ", and the " + A.raceName(decider.km) + " on " + A.fmtDate(decider.d) + " will show which one you're on."
+        : "Let the " + A.raceName(decider.km) + " on " + A.fmtDate(decider.d) + " decide.")];
+    if (gap > 5400) return ["warn", "A goal for later.", head + real + " is a strong target for 2027. Build from there."];
+    return ["warn", "Probably a two-year goal.", head + real + " in 2027 and " + name + " the year after is the safer way to get there."];
   }
 
   function raceVerdict(time) {
@@ -76,7 +82,7 @@
     if (over <= 0.025) return ["", "Close. Keep " + name + " for now.", "You were " + diff + " over the checkpoint. " + (lastTest ? "Let the dress rehearsal decide." : "One good block closes that.")];
     if (c === tests[0]) return ["warn", "Behind the line for " + name + ".", "You were " + diff + " over. Your paces now follow this result. One 5 km isn't enough to move a target, so wait for the 10 km on " + A.fmtDate(tests[1].d) + "."];
     return ["warn", lastTest ? "This is worth about " + hm(end) + "." : "Behind the line for " + name + ".",
-      "You were " + diff + " over. " + (lastTest ? "" : "At this rate you'd race about " + hm(end) + ". ") + "Moving the target to " + hm(nearestGoal(end)) + " keeps the goal-pace runs honest."];
+      "You were " + diff + " over. " + (lastTest ? "" : "At this rate you'd race about " + hm(end) + ". ") + "Moving the target to " + easier(end) + " keeps the goal-pace runs honest."];
   }
 
   // After the dress rehearsal: how the last 14 km felt.
@@ -95,7 +101,7 @@
     const r = latest(), e = C.entry(PLAN.rehearsal), raced = r && r.d === PLAN.meta.raceDate;
     if (!r && !adding) {
       return '<div class="ask"><h3>What did you run on 6 December?</h3>' + form(FIT.FULL, PLAN_2026.raceDate) +
-        '<p class="perf-note">This sets your starting paces. If you didn\'t race, change the distance and date to any recent hard run.</p></div>';
+        '<p class="perf-note">This sets your starting paces. Until you add it, they assume a ' + hm(PLAN.meta.startTime) + ' marathon. If you didn\'t race, change the distance and date to any recent hard run.</p></div>';
     }
     const c = r && tests.filter((x) => x.d === r.d && x.km === r.km)[0];
     const line = r ? '<div class="result"><span>' + (r.km === FIT.FULL ? "Marathon" : r.km === FIT.HALF ? "Half marathon" : r.km + " km") + ", " + A.fmtDate(r.d) + '</span><b>' + clock(r.time) + '</b>' +
@@ -148,12 +154,12 @@
   /* ---------- the panel ---------- */
 
   function renderObjective() {
-    const g = C.goal(), r = latest(), raced = r && r.d === PLAN.meta.raceDate;
+    const g = C.goal(), r = latest(), raced = r && r.d === PLAN.meta.raceDate, on = C.targets();
     $("target-sub").textContent = A.fmtDayDate(PLAN.meta.raceDate);
     $("target-body").innerHTML =
       '<div class="goal-now"><b>' + clock(g) + '</b><span>' + C.fmtPace(C.goalPace()) + "/km for 42.2 km in " + PLAN.meta.city + '</span></div>' +
       ladder() + whereYouAre() +
-      (raced ? "" : '<div class="ask"><h3>Target</h3><div class="opts">' + PLAN.goals.map((o) =>
+      (raced ? "" : '<div class="ask"><h3>Target</h3><div class="opts" style="--n:' + (on.length > 6 ? Math.ceil(on.length / 2) : on.length) + '">' + on.map((o) =>
         '<button type="button" class="opt" aria-pressed="' + (o === g) + '" data-goal="' + o + '">' + hm(o) + '</button>').join("") + '</div>' +
       '<p class="perf-note">Changes goal pace, race splits and every checkpoint. Easy, threshold and interval paces come from your results.</p>' +
       '<p class="perf-note">' + PLAN.meta.raceDateNote + '</p></div>');

@@ -148,9 +148,16 @@ const CORE = (function () {
   const worth = (r) => (r.km > 30 ? r.time : FIT.time(FIT.level(r.km, r.time), FIT.FULL));
 
   // Where the climb begins: the last result before the first test, or the plan's own start.
+  const START = FIT.level(FIT.FULL, META.startTime);
   function startLevel() {
     const r = results().filter((x) => x.d < PLAN.checks[0].d).pop();
-    return Math.min(r ? FIT.level(r.km, r.time) : META.startLevel, FIT.level(FIT.FULL, goal()));
+    return Math.min(r ? FIT.level(r.km, r.time) : START, FIT.level(FIT.FULL, goal()));
+  }
+  // Targets worth offering: the plan's own goal, the one you have, and those 5 to 65 minutes
+  // faster than your latest result. The next one easier than yours stays in reach of that.
+  function targets() {
+    const r = results().pop(), now = r ? worth(r) : META.startTime;
+    return PLAN.goals.filter((g) => g === META.goalSeconds || g === goal() || (now - g <= 3900 && (now - g >= 299 || g === goal() + 600)));
   }
   // The checkpoint times are steps on a straight climb from there to the goal.
   function checkTime(c) {
@@ -176,17 +183,17 @@ const CORE = (function () {
       const c = ahead[ahead.length - 1];
       return { lv: Math.max(lv, FIT.level(c.km, checkTime(c))), test: c };
     }
-    return { lv: lv || META.startLevel, from: last || null };
+    return { lv: lv || START, from: last || null };
   }
 
   const near5 = (x) => Math.round(x / 5) * 5;
+  const middle = (lv, z) => { const p = FIT.zone(lv, z); return (p[0] + p[1]) / 2; };
   function zonePace(z, n) {
     if (z === "G") return fmtPace(goalPace());
     const lv = levelFor(n).lv;
     if (z === "H") return fmtPace(FIT.time(lv, FIT.HALF) / FIT.HALF);
-    const p = FIT.zone(lv, z);
-    if (z === "T" || z === "I") return fmtPace((p[0] + p[1]) / 2);
-    return fmtPace(near5(p[0])) + "–" + fmtPace(near5(p[1]));
+    if (z === "T" || z === "I") return fmtPace(middle(lv, z));
+    return FIT.zone(lv, z).map((p) => fmtPace(near5(p))).join("–");
   }
   const fill = (text, n) => String(text || "").replace(/\{([RESTIHG])\}/g, (m, z) => zonePace(z, n));
 
@@ -194,9 +201,16 @@ const CORE = (function () {
   function plannedPace(s) {
     if (!isPlain(s)) return null;
     if (s.season === 2026) { const m = /(\d+):(\d\d)/.exec(s.p || ""); return m ? +m[1] * 60 + +m[2] : null; }
-    const p = FIT.zone(levelFor(s.week).lv, s.z);
-    return near5((p[0] + p[1]) / 2);
+    return near5(middle(levelFor(s.week).lv, s.z));
   }
+
+  // About how long a long run takes at its week's paces, and whether that is over the limit.
+  function longTime(s) {
+    if (s.kind !== "long" || s.season === 2026) return 0;
+    const lv = levelFor(s.week).lv, hard = s.hard || 0;
+    return (s.km - hard) * middle(lv, "E") + hard * (s.gp ? goalPace() : middle(lv, "S"));
+  }
+  const tooLong = (s) => longTime(s) > META.maxRun;
 
   // If missed long runs have left a gap, how far is sensible: 10% over the longest run
   // of the last 30 days. Small shortfalls (a watch reading 16.8 for 17) don't count, and
@@ -271,12 +285,13 @@ const CORE = (function () {
     { id: "gym20", when: 2027, rank: "C", xp: 100, name: "Iron Habit", need: "Finish 20 gym sessions", test: (c) => c.now.filter((r) => isGym(r.s)).length >= 20 },
     { id: "y500", when: 2027, rank: "D", xp: 80, name: "Five Hundred More", need: "Log 500 km in 2027", test: (c) => c.km >= 500 },
     { id: "y1000", when: 2027, rank: "B", xp: 150, name: "Four Figures", need: "Log 1,000 km in 2027", test: (c) => c.km >= 1000 },
-    { id: "y2000", when: 2027, rank: "S", xp: 300, name: "Two Thousand", need: "Log 2,000 km in 2027", test: (c) => c.km >= 2000 },
-    { id: "m200", when: 2027, rank: "B", xp: 120, name: "Engine Room", need: "Log 200 km in 28 days", test: (c) => best28(c.now) >= 200 },
+    { id: "y1800", when: 2027, rank: "S", xp: 300, name: "The Long Road", need: "Log 1,800 km in 2027", test: (c) => c.km >= 1800 },
+    { id: "m180", when: 2027, rank: "B", xp: 120, name: "Engine Room", need: "Log 180 km in 28 days", test: (c) => best28(c.now) >= 180 },
     { id: "l30", when: 2027, rank: "B", xp: 120, name: "Thirty Club", need: "Log a 30 km training run in 2027", test: (c) => longestIn(c.now.filter((r) => r.s.kind !== "race")) >= 30 },
-    { id: "reh27", when: 2027, rank: "A", xp: 160, name: "Full Dress", need: "Finish the 32 km dress rehearsal", test: () => isDone(PLAN.rehearsal) },
+    { id: "reh27", when: 2027, rank: "A", xp: 160, name: "Full Dress", need: "Finish the 30 km dress rehearsal", test: () => isDone(PLAN.rehearsal) },
     { id: "taper27", when: 2027, rank: "A", xp: 110, name: "Patience", need: "Finish every run in weeks 46 and 47", test: () => weekFull(PLAN.weeks[45]) && weekFull(PLAN.weeks[46]) },
     { id: "race27", when: 2027, rank: "S", xp: 300, name: "Finish Line", need: "Finish on race day 2027", test: () => isDone(META.raceDate) },
+    { id: "goal27", when: 2027, rank: "S", xp: 400, name: "Objective Cleared", need: "Finish inside your own target", test: () => { const e = entry(META.raceDate); return !!(e && e.done && e.time && e.time <= goal()); } },
     { id: "sub4", when: 2027, rank: "S", xp: 500, name: "Sub-4", need: "Finish in under 4:00:00", test: () => { const e = entry(META.raceDate); return !!(e && e.done && e.time && e.time < 14400); } },
 
     { id: "first", when: "any", rank: "E", xp: 20, name: "First Steps", need: "Finish your first session", test: (c) => c.done.length >= 1 },
@@ -324,7 +339,7 @@ const CORE = (function () {
     iso, parse, today, daysBetween, addDays, fmtPace, fmtClock, fmtHm, parseTime,
     all, current, past, byDate, isGym, isRun, entry, isDone, kmOf, doneList,
     weekOf, blockOf, weekKm, weekHit, weekFull, hasMp, isPlain, kept,
-    goal, goalPace, DISTANCES, results, worth, startLevel, checkTime, checkState, levelFor, zonePace, fill, plannedPace, cap,
+    goal, goalPace, DISTANCES, results, worth, startLevel, targets, checkTime, checkState, levelFor, zonePace, fill, plannedPace, longTime, tooLong, cap,
     closes, blockState, rank, totals, achievements, currentSession, nextRun
   };
 })();

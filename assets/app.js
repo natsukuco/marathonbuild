@@ -21,6 +21,8 @@ const APP = (function () {
   const fmtRange = (a, b) => (a.slice(0, 7) === b.slice(0, 7) ? C.parse(a).getDate() + "–" + fmtDate(b) : fmtDate(a) + " – " + fmtDate(b));
   const plural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
   const kmText = (km) => (Math.round(km * 10) / 10) + "\u00a0km";
+  // To the nearest five minutes: "3 h 20 min".
+  const hoursText = (sec) => { const m = Math.round(sec / 300) * 5; return Math.floor(m / 60) + "\u00a0h" + (m % 60 ? "\u00a0" + (m % 60) + "\u00a0min" : ""); };
   const raceName = (km) => (km === FIT.HALF ? "half marathon" : km === FIT.FULL ? "marathon" : km + " km");
 
   function paceText(s) {
@@ -28,7 +30,8 @@ const APP = (function () {
     if (s.p) return C.fill(s.p, s.week) + "/km";
     return s.z ? C.zonePace(s.z, s.week) + "/km" : "";
   }
-  const how = (s) => (s.season === 2026 ? "" : C.fill(s.x, s.week));
+  const how = (s) => (s.season === 2026 ? "" : C.fill(s.x, s.week) + (C.tooLong(s) ? (s.x ? " " : "") + "Stop at " + hoursText(META.maxRun) + ", even if you're short of the distance." : ""));
+  const longText = (s) => (C.tooLong(s) ? hoursText(META.maxRun) + " at most" : C.longTime(s) ? "about " + hoursText(C.longTime(s)) : "");
   const checkOf = (s) => PLAN.checks.filter((c) => c.d === s.d && c.km)[0];
 
   function logLine(s, e) {
@@ -127,6 +130,7 @@ const APP = (function () {
 
     const items = [];
     if (s.km) items.push(li("Distance", kmText(s.km)));
+    if (longText(s)) items.push(li("Time", longText(s)));
     if (s.test) items.push(li("Target", targetText(s)));
     else if (paceText(s)) items.push(li(s.kind === "quality" || s.kind === "mp" ? "Fast part" : "Pace", paceText(s)));
     if (s.kind === "gym") gymPhase(s.week).lifts.forEach((l) => { const p = l.split(": "); items.push(li(esc(p[0]), esc(p[1]))); });
@@ -154,6 +158,8 @@ const APP = (function () {
 
   /* ---------- quest log ---------- */
 
+  const noResult = "These paces assume a " + C.fmtHm(META.startTime) + " marathon until you add a result.";
+
   const selected = () => (C.state.week >= 1 && C.state.week <= WEEKS.length ? C.state.week : C.weekOf(C.today()));
   let railAt = 0;
 
@@ -174,7 +180,8 @@ const APP = (function () {
   function dayRow(s, t) {
     const e = C.entry(s.d), done = C.isDone(s.d), rest = s.kind === "rest";
     const facts = [s.km ? kmText(s.km) : "", s.test ? "target " + C.fmtClock(C.checkTime(checkOf(s)))
-      : (s.kind === "quality" || s.kind === "mp") && s.p ? "fast part " + paceText(s) : paceText(s)].filter(Boolean).join(" · ");
+      : (s.kind === "quality" || s.kind === "mp") && s.p ? "fast part " + paceText(s) : paceText(s),
+      longText(s)].filter(Boolean).join(" · ");
     return '<div class="day fam-' + PLAN.family[s.kind] + (done ? " done" : "") + (s.d === t ? " is-today" : "") + '">' +
       '<div class="when"><b>' + fmtDay(s.d) + '</b>' + fmtDate(s.d) + '</div>' +
       '<div class="what">' + (rest ? '<strong>Rest</strong>'
@@ -199,6 +206,7 @@ const APP = (function () {
     if (w.note) notes.push(esc(w.note));
     if (lv.test) notes.push("These paces assume the " + raceName(lv.test.km) + " in " + C.fmtClock(C.checkTime(lv.test)) + " on " +
       fmtDate(lv.test.d) + ". They will follow your real result.");
+    else if (!lv.from) notes.push(noResult);
     $("weeknote").innerHTML = notes.join("<br>");
     $("weeknote").hidden = !notes.length;
     $("days").innerHTML = w.s.map((s) => dayRow(s, t)).join("");
@@ -266,7 +274,7 @@ const APP = (function () {
     const lv = C.levelFor(n);
     if (lv.test) return "This week's paces assume the " + raceName(lv.test.km) + " in " + C.fmtClock(C.checkTime(lv.test)) + " on " + fmtDate(lv.test.d) + ".";
     if (lv.from) return "Your paces come from your latest result, a " + raceName(lv.from.km) + " in " + C.fmtClock(lv.from.time) + " on " + fmtDate(lv.from.d) + ".";
-    return "These match the 2026 plan until you add a result.";
+    return noResult;
   }
 
   const REF = {

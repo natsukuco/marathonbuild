@@ -2,6 +2,10 @@
    Every date is counted from meta.startDate (a Monday), so moving the race by whole
    weeks means changing startDate and raceDate and nothing else.
 
+   Sessions are sized for someone starting from about a five-hour marathon: interval reps
+   under 5 minutes, threshold work under 40 minutes, no run over 3 h 30 min.
+   tools/check-plan.js works those out.
+
    Text carries pace tokens instead of numbers, because paces come from results:
      {R} recovery  {E} easy and long  {S} steady  {T} threshold  {I} interval
      {H} half-marathon pace  {G} goal marathon pace
@@ -18,11 +22,13 @@ const PLAN = (function () {
     raceDate: "2027-12-05",
     raceDateNote: "The organiser has only said the first weekend of December 2027, so check the day when entries open.",
     city: "Singapore",
-    startLevel: 33,         // the level the 2026 paces were written for, about a 4:40 marathon; used until there is a result
+    startTime: 5 * 3600,    // the marathon that paces and targets assume until there is a result
+    maxRun: 3.5 * 3600,     // no training run goes on longer than this, whatever its distance
     leadIn: 10              // km: the longest easy run to build to in the week before the start
   };
 
-  const goals = [13800, 14400, 15000, 15600, 16200];
+  // 3:50 to 5:50 in ten-minute steps. core.js offers the ones that make sense from your result.
+  const goals = Array.from({ length: 13 }, (x, i) => 13800 + i * 600);
 
   const blocks = [
     { n: 1, name: "Base", from: 1, to: 8,
@@ -34,7 +40,7 @@ const PLAN = (function () {
     { n: 4, name: "Endurance", from: 29, to: 36,
       focus: "Long runs grow to 28 km, and goal pace appears for the first time." },
     { n: 5, name: "Marathon", from: 37, to: 48,
-      focus: "Goal pace on tired legs, two 32 km runs, then a three-week taper." }
+      focus: "Goal pace on tired legs, three 30 km runs, then a three-week taper." }
   ];
 
   /* ---------- session shapes: [kind, km, title, how, extra] ---------- */
@@ -89,8 +95,8 @@ const PLAN = (function () {
     ["cut", strides(6), easy(7), long(9), rec(5)],
     ["", hills(8, 8, 60), steady(10, 3), long(13), rec(6)],
     ["First threshold session. Short phrases only, never racing.",
-      cruise(9, 3, 1.5, 400), easy(10), long(14), rec(7)],
-    ["", cruise(10, 4, 1.5, 300), steady(11, 4), long(15), rec(7)],
+      cruise(9, 4, 1, 200), easy(10), long(14), rec(6)],
+    ["", cruise(10, 5, 1, 200), steady(11, 4), long(15), rec(6)],
     ["Test week. Saturday sets your paces for block 2.",
       strides(6), easy(5), test5, easy(10)],
 
@@ -98,72 +104,72 @@ const PLAN = (function () {
     ["Intervals start. Run the first two reps slower than you want to.",
       reps(9, 5, 800, 400), easy(10), long(16), rec(7)],
     ["", reps(10, 6, 800, 400), tempo(10, 3), long(17), rec(7)],
-    ["", reps(10, 5, 1000, 400), strides(11), long(18), rec(7)],
+    ["", reps(9, 5, 800, 300), strides(11), long(18), rec(7)],
     ["cut", reps(8, 8, 400, 200), easy(8), long(13), rec(6)],
     ["Same 800s as week 10 with less rest.",
       reps(10, 6, 800, 300), tempo(11, 4), long(18), rec(7)],
-    ["", reps(11, 5, 1000, 400), strides(11), long(19), rec(8)],
-    ["", reps(10, 5, 1000, 300), tempo(11, 5), long(17), rec(7)],
+    ["", reps(10, 10, 400, 200), strides(11), long(19), rec(7)],
+    ["", reps(10, 6, 800, 300), tempo(10, 4), long(17), rec(7)],
     ["Test week. Saturday sets your paces for block 3.",
       reps(7, 4, 400, 400), easy(5), test10, rec(8)],
 
     // Block 3 — Threshold
     ["Easy week after the test. No hard running.",
       strides(8), easy(10), long(17), rec(7)],
-    ["", cruise(10, 4, 1.6, 200), steady(11, 4), long(19), rec(8)],
-    ["", reps(10, 5, 1000, 400), steady(12, 5), long(20), rec(8)],
+    ["", cruise(9, 3, 1.6, 200), steady(11, 4), long(19), rec(7)],
+    ["", reps(9, 5, 800, 300), steady(12, 5), long(20), rec(7)],
     ["cut", reps(8, 6, 400, 400), easy(9), long(15), rec(6)],
-    ["", cruise(11, 3, 2, 300), steady(12, 6), long(20), rec(8)],
-    ["", cruise(12, 5, 1.6, 200), easy(12), longSteady(21, 4), rec(8)],
-    ["", reps(10, 5, 1000, 400), half(13, 2, 3, 500), long(22), rec(8)],
+    ["", cruise(10, 3, 2, 300), steady(12, 6), long(20), rec(7)],
+    ["", cruise(11, 4, 1.6, 200), easy(12), longSteady(21, 4), rec(7)],
+    ["", reps(10, 6, 800, 300), half(12, 2, 3, 500), long(22), rec(7)],
     ["cut", hills(8, 6, 60), easy(10), long(16), rec(6)],
-    ["The biggest threshold session of the block is on Tuesday.",
-      cruise(12, 2, 4, 500), steady(13, 6), long(22), rec(8)],
-    ["", reps(10, 5, 1000, 300), half(13, 3, 3, 500), long(22), rec(8)],
+    ["The longest threshold reps of the year are on Tuesday. Start the first one gently.",
+      cruise(10, 2, 3, 400), steady(13, 6), long(22), rec(7)],
+    ["", reps(9, 5, 800, 300), half(13, 2, 4, 500), long(22), rec(7)],
     ["Ease down. The half-marathon test is next Saturday.",
-      tempo(10, 5), easy(10), long(15), rec(7)],
-    ["Test week. This half marathon is the first real look at 4:00.",
+      tempo(9, 4), easy(10), long(15), rec(7)],
+    ["Test week. This half marathon is the best guide yet to your December target.",
       half(7, 3, 1, 400), easy(5), testHalf, rec(5)],
 
     // Block 4 — Endurance
     ["Recovery week. Take it.",
       easy(6), easy(8), long(14), rec(6)],
-    ["", hills(10, 8, 60), easy(12), long(20), rec(8)],
+    ["", hills(10, 8, 60), easy(12), long(20), rec(7)],
     ["Start practising race fuel on Saturday: a gel every 25–30 minutes and 400–500 ml of fluid an hour.",
-      cruise(11, 3, 2, 300), steady(13, 5), long(23), rec(8)],
-    ["cut", strides(8), easy(10), long(17), rec(7)],
-    ["Goal pace for the first time. It should feel controlled.",
-      reps(10, 5, 1000, 400), goalReps(13, 2, 3, 500), long(25), rec(8)],
-    ["", cruise(11, 3, 2, 300), goalReps(13, 2, 4, 500), long(27), rec(8)],
+      cruise(10, 3, 2, 300), steady(12, 5), long(22), rec(7)],
+    ["cut", strides(8), easy(10), long(17), rec(6)],
+    ["Goal pace for the first time. It should feel controlled. If it feels like a threshold session, the target is too fast.",
+      reps(9, 5, 800, 300), goalReps(12, 2, 3, 500), long(24), rec(7)],
+    ["", cruise(9, 3, 1.6, 200), goalReps(13, 2, 4, 500), long(26), rec(7)],
     ["Checkpoint: finish Saturday's 28 km with the last 5 km steady.",
-      reps(10, 5, 1000, 400), easy(13), longSteady(28, 5, "Fuel it like a race."), rec(8)],
-    ["cut", strides(8), easy(10), long(18), rec(7)],
+      reps(9, 5, 800, 300), easy(12), longSteady(28, 5, "Fuel it like a race."), rec(6)],
+    ["cut", strides(8), easy(10), long(18), rec(6)],
 
     // Block 5 — Marathon
-    ["", cruise(11, 3, 2, 300), goalReps(14, 2, 4, 500), long(26), rec(8)],
+    ["", cruise(10, 3, 2, 300), goalReps(13, 2, 4, 500), long(24), rec(7)],
     ["Saturday is your longest run so far. Pace it by breathing, not the watch.",
-      reps(10, 5, 1000, 400), easy(13), long(30), rec(7)],
-    ["", cruise(10, 4, 1.6, 200), easy(12), longGoal(24, 8), rec(7)],
-    ["Test week. This half marathon decides whether you race for 4:00.",
+      reps(9, 5, 800, 300), easy(12), long(30), rec(6)],
+    ["", cruise(9, 3, 1.6, 200), easy(12), longGoal(22, 8), rec(7)],
+    ["Test week. This half marathon settles the pace you race at.",
       half(7, 3, 1, 400), easy(5), testHalf, rec(5)],
     ["Easy week. Absorb the test.",
-      strides(8), easy(12), long(24), rec(8)],
+      strides(8), easy(12), long(22), rec(7)],
     ["The key week of the year. Protect Saturday.",
-      cruise(9, 3, 1.6, 300), easy(13),
-      ["long", 32, "Long run: 3 × 5 km at goal pace",
-        "12 km easy @ {E}, then 3 × 5 km @ {G} with 1 km easy between, then 3 km easy.", { p: "{E} → {G}", gp: 15, hard: 15, set: 32 }],
+      cruise(9, 3, 1.6, 300), easy(12),
+      ["long", 30, "Long run: 3 × 4 km at goal pace",
+        "13 km easy @ {E}, then 3 × 4 km @ {G} with 1 km easy between, then 3 km easy.", { p: "{E} → {G}", gp: 12, hard: 12, set: 30 }],
       rec(6)],
-    ["", reps(10, 5, 1000, 400), goalRun(15, 10), long(28), rec(8)],
-    ["cut", strides(8), goalRun(11, 5), long(20), rec(6)],
+    ["", reps(9, 5, 800, 300), goalRun(13, 8), long(25), rec(7)],
+    ["cut", strides(8), goalRun(10, 5), long(18), rec(6)],
     ["Dress rehearsal on Saturday: race kit, race shoes, race fuel, and a pre-dawn start.",
-      cruise(9, 3, 1.6, 300), easy(11),
-      ["long", 32, "Dress rehearsal: 14 km at goal pace",
-        "16 km easy @ {E}, then 14 km @ {G}, then 2 km easy.", { p: "{E} → {G}", gp: 14, hard: 14, set: 32, rehearsal: true }],
+      cruise(8, 4, 1, 300), easy(11),
+      ["long", 30, "Dress rehearsal: 14 km at goal pace",
+        "14 km easy @ {E}, then 14 km @ {G}, then 2 km easy.", { p: "{E} → {G}", gp: 14, hard: 14, set: 30, rehearsal: true }],
       rec(6)],
     ["Taper starts. The distance drops, the pace does not.",
-      cruise(9, 3, 1.6, 300), goalRun(12, 6), long(20), rec(6)],
+      cruise(9, 3, 1.6, 300), goalRun(11, 6), long(19), rec(6)],
     ["Taper. Feeling restless is a good sign.",
-      cruise(8, 4, 1, 300), goalRun(9, 3), long(14), rec(5)],
+      cruise(8, 4, 1, 300), goalRun(9, 3), long(13), rec(5)],
     ["Race week. Nothing you do now makes you fitter, so sleep.",
       goalRun(6, 3), strides(5),
       ["easy", 3, "Shakeout + strides", "Very easy, then 3 × 20 s fast and relaxed.", { z: "R" }],
@@ -286,9 +292,10 @@ const PLAN = (function () {
       ["Easy means easy", "If you can't talk in full sentences, slow down. Running easy days too fast is what makes the hard days fail."],
       ["Run by effort when it's hot", "Start long runs before 06:30. After 08:00 the same effort is 15–25 s/km slower, and that isn't lost fitness."],
       ["Never jump the long run", "Keep each long run within 10% of your longest in the past 30 days. In a study of 5,205 runners, bigger jumps came with clearly more injuries. The app warns you if a missed week has opened a gap."],
+      ["Stop at 3 h 30 min", "No training run goes on longer than that, even if the distance isn't done. Beyond it, recovery eats into the next week. Log what you ran and count it."],
       ["Missed a run? Let it go", "Don't double up. If a week goes wrong, keep Saturday first, then Tuesday, then Thursday, then Sunday."],
       ["Missed more than a week?", "Go back to your last full week and rebuild from there. A test can move. The race can't."],
-      ["Fuel from block 4", "Aim for a gel every 25–30 minutes and 400–500 ml of fluid an hour on every run over 20 km. That is about eight gels on race day."],
+      ["Fuel from block 4", "Aim for a gel every 25–30 minutes and 400–500 ml of fluid an hour on every run over 20 km. That is eight to ten gels on race day."],
       ["Stop for pain, not for tiredness", "Heavy legs are normal. Sharp or one-sided pain that changes your stride means three days off, then a physio if it's still there."]
     ],
 

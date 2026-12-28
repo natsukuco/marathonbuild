@@ -2,7 +2,7 @@
    under one name and an update replaces them all at once, so old and new never mix.
    Raise the number in CACHE after changing any file, or installed copies won't update. */
 
-const CACHE = "marathon-2027-v2";
+const CACHE = "marathon-2027-v3";
 const SHELL = [
   "./",
   "index.html",

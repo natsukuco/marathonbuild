@@ -1,12 +1,14 @@
 /* Checks assets/plan.js after an edit:  node tools/check-plan.js
-   Dates, four runs in every week, repetitions that fit inside their run, and the two
-   load limits the plan is built on: no run more than 10% longer than the longest of
-   the 30 days before it, and no week more than 13% above the best of the last four. */
+   Dates, four runs in every week, repetitions that fit inside their run, the two load
+   limits the plan is built on (no run more than 10% longer than the longest of the 30
+   days before it, no week more than 13% above the best of the last four), and how long
+   the hardest sessions last for someone who starts at meta.startTime. */
 
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const box = {};
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../assets/plan.js"), "utf8") + ";this.PLAN = PLAN;", box);
-const PLAN = box.PLAN;
+const read = (f) => fs.readFileSync(path.join(__dirname, "../assets", f), "utf8");
+vm.runInNewContext(read("plan.js") + read("fitness.js") + ";this.PLAN = PLAN; this.FIT = FIT;", box);
+const PLAN = box.PLAN, FIT = box.FIT;
 
 const at = (d) => Date.parse(d + "T00:00:00Z"), day = (d) => new Date(at(d)).getUTCDay();
 const isRun = (s) => !["rest", "gym", "mobility"].includes(s.kind);
@@ -43,7 +45,25 @@ PLAN.weeks.forEach((w, i) => {
   need(up <= 0.13, "week " + w.n + " is " + pct(up) + " above the best of the last four weeks");
 });
 
+// Minutes, if every test lands on the climb from meta.startTime to the goal.
+const from = FIT.level(FIT.FULL, PLAN.meta.startTime), to = FIT.level(FIT.FULL, PLAN.meta.goalSeconds);
+const most = { rep: 0, threshold: 0, run: 0 };
+PLAN.weeks.forEach((w) => {
+  const last = PLAN.checks.filter((c) => c.km && c.week < w.n).pop(), lv = from + (to - from) * (last ? last.step : 0);
+  const mid = (z) => FIT.zone(lv, z).reduce((a, p) => a + p / 120, 0), hard = (s) => s.hard || 0;
+  w.s.forEach((s) => {
+    const metres = /×\s(\d+)\sm$/.exec(s.t);
+    if (metres) most.rep = Math.max(most.rep, (metres[1] / 1000) * mid("I"));
+    if (s.p === "{T}") most.threshold = Math.max(most.threshold, s.hard * mid("T"));
+    if (s.kind === "long") most.run = Math.max(most.run, (s.km - hard(s)) * mid("E") + hard(s) * (s.gp ? PLAN.meta.goalSeconds / FIT.FULL / 60 : mid("S")));
+  });
+});
+need(most.rep <= 5, "an interval rep takes " + most.rep.toFixed(1) + " min");
+need(most.threshold <= 40, "a session has " + Math.round(most.threshold) + " min at threshold");
+need(most.run <= PLAN.meta.maxRun / 60, "a long run takes " + Math.round(most.run) + " min");
+
 PLAN.blocks.forEach((b) => console.log(b.n + " " + b.name.padEnd(10) + " weeks " + (b.from + "–" + b.to).padEnd(6) + " " + b.start + " to " + b.end + "  " + b.minKm + "–" + b.maxKm + " km a week, longest " + b.longest + " km"));
 console.log(PLAN.weeks.length + " weeks, " + all.filter(isRun).length + " runs, " + Math.round(all.reduce((a, s) => a + (s.km || 0), 0)) + " km. Biggest steps: " + pct(longest) + " for one run, " + pct(volume) + " for a week.");
+console.log("From a " + PLAN.meta.startTime / 3600 + ":00 start: longest interval rep " + most.rep.toFixed(1) + " min, most threshold work " + Math.round(most.threshold) + " min, longest run " + Math.round(most.run) + " min.");
 console.log(problems.length ? problems.map((p) => "✗ " + p).join("\n") : "All checks pass.");
 process.exit(problems.length ? 1 : 0);

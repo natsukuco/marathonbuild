@@ -12,18 +12,24 @@ achievements. It uses no artwork, names or assets from any existing work.
 
 | Block | Weeks | Dates in 2027 | Km a week | Longest run | Ends with |
 | --- | --- | --- | --- | --- | --- |
-| 1 Base | 1–8 | 4 Jan – 28 Feb | 27–43 | 15 km | 5 km in 27:15 |
-| 2 Speed | 9–16 | 1 Mar – 25 Apr | 34–49 | 19 km | 10 km in 54:30 |
-| 3 Threshold | 17–28 | 26 Apr – 18 Jul | 38–55 | 22 km | Half marathon in 1:56:00 |
-| 4 Endurance | 29–36 | 19 Jul – 12 Sep | 34–59 | 28 km | 28 km with the last 5 km steady |
-| 5 Marathon | 37–48 | 13 Sep – 5 Dec | 36–61 | 32 km | Half marathon in 1:51:30, then the race |
+| 1 Base | 1–8 | 4 Jan – 28 Feb | 27–42 | 15 km | 5 km in 28:45 |
+| 2 Speed | 9–16 | 1 Mar – 25 Apr | 34–47 | 19 km | 10 km in 56:30 |
+| 3 Threshold | 17–28 | 26 Apr – 18 Jul | 38–52 | 22 km | Half marathon in 1:58:00 |
+| 4 Endurance | 29–36 | 19 Jul – 12 Sep | 34–55 | 28 km | 28 km with the last 5 km steady |
+| 5 Marathon | 37–48 | 13 Sep – 5 Dec | 35–57 | 30 km | Half marathon in 1:51:30, then the race |
+
+The test times are for a 4:00 target from a 5:00 start. They move with your own result.
 
 - **Every week:** Tuesday quality, Wednesday gym, Thursday medium-long, Saturday long run,
   Sunday recovery. Monday and Friday are rest.
 - **Load:** no run is more than 10% longer than the longest of the 30 days before it. Weeks
-  4, 12, 20, 24, 32, 36 and 44 are 22–27% lighter.
-- **Dress rehearsal:** 32 km with 14 km at goal pace, three weeks before the race.
-- **Taper:** 19% less distance, then 38% less, at the same paces.
+  4, 12, 20, 24, 32, 36 and 44 are 20–26% lighter.
+- **Size:** sessions are set for someone starting from about a five-hour marathon. Interval
+  reps last under 5 minutes and no session has more than 40 minutes at threshold.
+- **Time limit:** long runs show how long they should take. None goes past 3 h 30 min: if the
+  distance would take longer at your pace, the session says to stop there.
+- **Dress rehearsal:** 30 km with 14 km at goal pace, three weeks before the race.
+- **Taper:** 18% less distance, then 36% less, at the same paces.
 
 The race date is not confirmed. The organiser has only said the first weekend of December.
 
@@ -32,7 +38,7 @@ The race date is not confirmed. The organiser has only said the first weekend of
 A 5 km, 10 km, half-marathon or marathon time becomes a fitness level (Daniels–Gilbert
 equations), and that level gives the recovery, easy, steady, threshold and interval paces.
 Marathon predictions are half-marathon time × 2.15, which is more cautious than the usual
-2.09. Until there is a result, paces match the 2026 plan.
+2.09. Until there is a result, paces and targets assume a 5:00 marathon.
 
 The four tests are steps on a straight climb from your starting result to the goal, so
 their target times move if either end moves. After each test the app says one of three things:
@@ -45,6 +51,11 @@ their target times move if either end moves. After each test the app says one of
 
 After the dress rehearsal it asks how hard the goal-pace kilometres felt. RPE 7 or less
 means go, 8 means start slower, and 9 or more means add ten minutes.
+
+A new result also gets a verdict: whether the target is within reach, ambitious, a big ask, or
+probably two years away, and which one is more realistic. The target can go from 3:50 to 5:50.
+Goal-pace runs only start in week 33. Until then the target changes the test times and the
+paces shown beyond the next test, not the training itself.
 
 Changing the target is always your tap. Distances and sessions never change by themselves.
 If missed long runs have left a gap, today's card says how far to go instead.
@@ -110,6 +121,7 @@ unless it shares Chrome's.
 | `sw.js`, `manifest.webmanifest` | Offline use and installing |
 
 To change a week, edit its row in `assets/plan.js` and run `node tools/check-plan.js`. It
-checks the calendar, the four runs, the 10% rule and the weekly steps. To move the race by
+checks the calendar, the four runs, the 10% rule, the weekly steps and how long the hardest
+sessions last. To move the race by
 whole weeks, change `startDate` and `raceDate` together. After any change, raise the number
 in `CACHE` at the top of `sw.js` so installed copies update.

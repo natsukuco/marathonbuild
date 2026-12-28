@@ -203,7 +203,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
 .fields label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--ash); min-width: 0; }
-.opts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.opts { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 5px; }
 .opt { min-height: 44px; border: 1px solid var(--edge-soft); background: transparent; color: var(--ash); font-family: var(--f-data); font-size: 14.5px; padding: 0; }
 .opt[aria-pressed="true"] { background: rgba(224, 162, 60, .18); border-color: var(--gold); color: var(--gold); font-weight: 600; }
 .err { font-size: 13.5px; color: var(--gold); }
